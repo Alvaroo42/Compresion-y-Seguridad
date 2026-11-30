@@ -8,24 +8,25 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Lo que cliente y servidor tienen que escribir exactamente igual: rutas de los endpoints, cabeceras,
- * nombres de los campos y reglas de validación. Los cuerpos de /REGISTRO y /LOGIN son texto clave=valor
- * (formato Properties) con los valores binarios en Base64, para no añadir librerías JSON.
+/*
+ Lo que cliente y servidor tienen que escribir exactamente igual: rutas de los endpoints, cabeceras,
+ nombres de los campos y reglas de validación. Los cuerpos de /REGISTRO y /LOGIN son texto clave=valor
+ (formato Properties) con los valores binarios en Base64.
  */
+
 public final class Protocolo {
 
     private Protocolo() {
     }
 
-    // ------------------------------------------------------------------ endpoints
+    // ENDPOINTS
     public static final String REGISTRO = "/REGISTRO";
     public static final String LOGIN = "/LOGIN";
     public static final String SUBIR = "/SUBIR";
     public static final String BAJAR = "/BAJAR";
     public static final String CLAVE_PUBLICA = "/CLAVE_PUBLICA";
 
-    // ------------------------------------------------------------------ cabeceras
+    // CABECERAS
     public static final String CABECERA_AUTORIZACION = "Authorization";
     public static final String PREFIJO_BEARER = "Bearer ";
     public static final String CABECERA_NOMBRE = "Nombre";
@@ -33,7 +34,7 @@ public final class Protocolo {
     public static final String CABECERA_DESTINATARIO = "Destinatario";
     public static final String CABECERA_FIRMA = "Firma";                    // mejora: firma digital del archivo
 
-    // ------------------------------------------------------------------ campos de los mensajes
+    // CAMPOS DE LOS MENSAJES
     public static final String CAMPO_USUARIO = "usuario";
     public static final String CAMPO_CLAVE_LOGIN = "claveLogin";
     public static final String CAMPO_CLAVE_PUBLICA = "clavePublica";
@@ -52,12 +53,12 @@ public final class Protocolo {
     public static final String PARAM_ID = "id";
     public static final String PARAM_USUARIO = "usuario";
 
-    // ------------------------------------------------------------------ límites
+    // LÍMITES
     public static final int LONGITUD_MIN_CONTRASENA = 8;
     public static final int TAM_CLAVE_LOGIN = 16;
     public static final int MAX_CUERPO_TEXTO = 64 * 1024;
 
-    // ------------------------------------------------------------------ validación
+    // VALIDACIÓN
     private static final Pattern PATRON_USUARIO = Pattern.compile("[A-Za-z0-9_.-]{3,32}");
     private static final Pattern PATRON_ID = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
     private static final Set<String> NOMBRES_RESERVADOS_WINDOWS = Set.of("CON", "PRN", "AUX", "NUL",
@@ -65,8 +66,6 @@ public final class Protocolo {
             "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9");
 
     // Mismo patrón en cliente y servidor: [A-Za-z0-9_.-]{3,32}. Además no puede empezar ni acabar en punto
-    // (Windows quita los puntos finales de las carpetas, "..." sería la carpeta padre) ni ser un nombre
-    // reservado de Windows como CON o NUL, porque el nombre se usa como carpeta en el servidor.
     public static boolean usuarioValido(String usuario) {
         if (usuario == null || !PATRON_USUARIO.matcher(usuario).matches() || usuario.startsWith(".") || usuario.endsWith(".")) {
             return false;
@@ -81,7 +80,7 @@ public final class Protocolo {
         return id != null && PATRON_ID.matcher(id).matches();
     }
 
-    // ------------------------------------------------------------------ formato clave=valor
+    // FORMATO clave = valor
 
     // Escribe los campos en el orden en que se añadieron, una línea "clave=valor" por campo
     public static String escribir(Map<String, String> campos) {

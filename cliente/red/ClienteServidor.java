@@ -26,20 +26,19 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.regex.Pattern;
 
-/**
- * Comunicación con el servidor por HTTPS (java.net.http.HttpClient, TLS 1.3). Un método por endpoint.
- * Aquí no se cifra nada: los datos ya llegan cifrados desde ServicioCifrado. El cliente confía SOLO en el
- * certificado del servidor guardado en cliente_confianza.p12; nunca se acepta cualquier certificado ni se
- * desactiva la comprobación del nombre del servidor.
+/*
+ Comunicación con el servidor por HTTPS 
+ Aquí no se cifra nada: los datos ya llegan cifrados desde ServicioCifrado. El cliente confía SOLO en el
+ certificado del servidor guardado en cliente_confianza.p12; nunca se acepta cualquier certificado ni se
+ desactiva la comprobación del nombre del servidor.
  */
+
 public class ClienteServidor {
 
     private static final Pattern DIRECCION = Pattern.compile("[A-Za-z0-9.-]+(:[0-9]{1,5})?");
     private static final Base64.Encoder B64 = Base64.getEncoder();
 
-    // Tiempos de espera. Entre dos PC (o por una Wi-Fi compartida desde el móvil) la conexión y la primera
-    // negociación TLS pueden tardar bastante más que en local, así que se deja margen. La espera para conectar
-    // se puede cambiar con -Dcys.espera=<segundos>.
+    // Tiempos de espera
     private static final Duration ESPERA_CONEXION = Duration.ofSeconds(Long.getLong("cys.espera", 60));
     private static final Duration ESPERA_RESPUESTA = Duration.ofSeconds(120);
     private static final Base64.Decoder DE_B64 = Base64.getDecoder();
@@ -63,8 +62,7 @@ public class ClienteServidor {
     public record ArchivoRemoto(String id, String nombreCifrado, byte[] claveAESCifrada, String emisor, byte[] firma) {
     }
 
-    public record RespuestaLogin(String token, long validezSegundos, byte[] clavePublica, byte[] clavePrivadaCifrada,
-                                 List<ArchivoRemoto> archivos) {
+    public record RespuestaLogin(String token, long validezSegundos, byte[] clavePublica, byte[] clavePrivadaCifrada, List<ArchivoRemoto> archivos) {
     }
 
     private final HttpClient http;
@@ -164,13 +162,13 @@ public class ClienteServidor {
         }
     }
 
-    // GET /CLAVE_PUBLICA?usuario=<usuario>: clave pública (X.509) de otro usuario
+    // GET /CLAVE_PUBLICA?usuario=<usuario>: clave pública de otro usuario
     public byte[] clavePublica(String token, String usuario) throws IOException {
         HttpRequest peticion = peticion(Protocolo.CLAVE_PUBLICA + "?" + Protocolo.PARAM_USUARIO + "=" + codificar(usuario), token).GET().build();
         return DE_B64.decode(new String(exigir(enviar(peticion), 200).body(), StandardCharsets.UTF_8).trim());
     }
 
-    // ------------------------------------------------------------------ utilidades
+    // UTILIDADES
 
     private HttpRequest.Builder peticion(String ruta, String token) {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + ruta)).timeout(ESPERA_RESPUESTA);

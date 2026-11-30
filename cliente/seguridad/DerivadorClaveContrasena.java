@@ -7,13 +7,6 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.Arrays;
 
-/**
- * De una sola contraseña salen dos claves independientes:
- *   H = SHA3-256(salt ‖ contraseña)   (32 bytes)
- *   clave de datos = H[0..15]  → clave AES-128 que cifra la clave privada RSA. Nunca sale del cliente.
- *   clave de login = H[16..31] → se envía al servidor en /REGISTRO y /LOGIN.
- * Conocer la clave de login no permite calcular la de datos: son bytes distintos del mismo hash.
- */
 public class DerivadorClaveContrasena {
 
     public static final int TAM_SALT = 16;
@@ -30,7 +23,7 @@ public class DerivadorClaveContrasena {
         }
     }
 
-    // Salt determinista: salt = SHA3-256("CyS-v2|" + usuario)[0..15]. El cliente lo necesita antes de hablar con
+    // Salt determinista: salt = SHA3-256. El cliente lo necesita antes de hablar con
     // el servidor, así que no se guarda en ningún sitio: se recalcula a partir del nombre de usuario.
     public static byte[] saltDe(String usuario) throws GeneralSecurityException {
         MessageDigest sha3 = MessageDigest.getInstance("SHA3-256");
