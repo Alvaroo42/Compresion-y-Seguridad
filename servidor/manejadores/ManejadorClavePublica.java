@@ -21,7 +21,7 @@ public class ManejadorClavePublica extends ManejadorBase {
     protected void procesar(HttpExchange ex) throws Exception {
         usuarioDelToken(ex);
         String usuario = parametro(ex, Protocolo.PARAM_USUARIO);
-        Properties perfil = Protocolo.usuarioValido(usuario) ? almacen.leerPerfil(usuario) : null;
+        Properties perfil = almacen.leerPerfil(usuario);
         if (perfil == null) {
             throw new ErrorHttp(404, "El usuario no existe");
         }

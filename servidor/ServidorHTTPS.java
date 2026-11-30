@@ -40,7 +40,6 @@ public class ServidorHTTPS {
     public static final int PUERTO_POR_DEFECTO = 8443;
 
     private final HttpsServer servidor;
-    private final ExecutorService hilos = Executors.newFixedThreadPool(16);
 
     public ServidorHTTPS(int puerto, Path directorioDatos, SSLContext ssl, byte[] pimienta, Duration validezToken) throws IOException {
         AlmacenUsuarios almacen = new AlmacenUsuarios(directorioDatos);
@@ -61,16 +60,11 @@ public class ServidorHTTPS {
         servidor.createContext(Protocolo.SUBIR, new ManejadorSubir(almacen, tokens));
         servidor.createContext(Protocolo.BAJAR, new ManejadorBajar(almacen, tokens));
         servidor.createContext(Protocolo.CLAVE_PUBLICA, new ManejadorClavePublica(almacen, tokens));
-        servidor.setExecutor(hilos);
+        servidor.setExecutor(Executors.newFixedThreadPool(16));
     }
 
     public void iniciar() {
         servidor.start();
-    }
-
-    public void parar() {
-        servidor.stop(0);
-        hilos.shutdownNow();
     }
 
     public int puerto() {
@@ -129,7 +123,8 @@ public class ServidorHTTPS {
 
         Path almacen = secretos.resolve("servidor.p12");
         if (!Files.isRegularFile(almacen)) {
-        System.err.println("No existe " + almacen + ". Arranca el servidor con ejecutar\\EjecutarServidor.bat (crea el certificado si falta)");            System.exit(1);
+        System.err.println("No existe " + almacen + ". Arranca el servidor con ejecutar\\EjecutarServidor.bat (crea el certificado si falta)");            
+        System.exit(1);
         }
         char[] clave = claveAlmacen();
         SSLContext ssl = contextoTLS(almacen, clave);
