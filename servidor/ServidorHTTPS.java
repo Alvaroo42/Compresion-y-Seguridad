@@ -27,7 +27,6 @@ import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.time.Duration;
 import java.util.Base64;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
@@ -123,8 +122,8 @@ public class ServidorHTTPS {
 
         Path almacen = secretos.resolve("servidor.p12");
         if (!Files.isRegularFile(almacen)) {
-        System.err.println("No existe " + almacen + ". Arranca el servidor con ejecutar\\EjecutarServidor.bat (crea el certificado si falta)");            
-        System.exit(1);
+            System.err.println("No existe " + almacen + ". Arranca el servidor con ejecutar\\EjecutarServidor.bat (crea el certificado si falta)");            
+            System.exit(1);
         }
         char[] clave = claveAlmacen();
         SSLContext ssl = contextoTLS(almacen, clave);
