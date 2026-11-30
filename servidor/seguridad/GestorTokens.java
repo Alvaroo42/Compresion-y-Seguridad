@@ -7,11 +7,8 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Tokens de sesión. Si /LOGIN acierta se genera un token de 32 bytes aleatorios (SecureRandom, en Base64-URL)
- * que se guarda en memoria con su usuario y su caducidad (30 minutos). El cliente lo manda en cada petición
- * protegida (Authorization: Bearer <token>) y el servidor saca de él el usuario, nunca de un parámetro.
- */
+// Tokens de sesión aleatorios (SecureRandom) que se dan al hacer login y caducan a los 30 minutos.
+// Se guardan solo en memoria, y el servidor saca de ellos quién hace cada petición.
 public class GestorTokens {
 
     public static final Duration VALIDEZ_POR_DEFECTO = Duration.ofMinutes(30);
@@ -41,7 +38,7 @@ public class GestorTokens {
         return token;
     }
 
-    // Usuario dueño del token, o null si el token no existe o ha caducado
+    // Devuelve el usuario del token, o null si no existe o ha caducado (y entonces lo borra)
     public String usuarioDe(String token) {
         if (token == null) {
             return null;

@@ -27,20 +27,14 @@ import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.time.Duration;
 import java.util.Base64;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * Servidor de almacenamiento: com.sun.net.httpserver.HttpsServer (incluido en el JDK) solo con TLS 1.3 y el
- * certificado propio de servidor_secretos/servidor.p12. Registra los cinco endpoints de la guía.
- * La pimienta y el certificado se guardan en servidor_secretos, aparte de los datos de los usuarios.
- */
+// Servidor HTTPS (solo TLS 1.3, certificado propio); la pimienta y el certificado van en servidor_secretos, aparte de los datos
 public class ServidorHTTPS {
 
     public static final int PUERTO_POR_DEFECTO = 8443;
 
     private final HttpsServer servidor;
-    private final ExecutorService hilos = Executors.newFixedThreadPool(16);
 
     public ServidorHTTPS(int puerto, Path directorioDatos, SSLContext ssl, byte[] pimienta, Duration validezToken) throws IOException {
         AlmacenUsuarios almacen = new AlmacenUsuarios(directorioDatos);
@@ -52,7 +46,7 @@ public class ServidorHTTPS {
             @Override
             public void configure(HttpsParameters parametros) {
                 SSLParameters ssl = getSSLContext().getDefaultSSLParameters();
-                ssl.setProtocols(new String[]{"TLSv1.3"});   // solo TLS 1.3
+                ssl.setProtocols(new String[]{"TLSv1.3"});
                 parametros.setSSLParameters(ssl);
             }
         });
@@ -61,23 +55,18 @@ public class ServidorHTTPS {
         servidor.createContext(Protocolo.SUBIR, new ManejadorSubir(almacen, tokens));
         servidor.createContext(Protocolo.BAJAR, new ManejadorBajar(almacen, tokens));
         servidor.createContext(Protocolo.CLAVE_PUBLICA, new ManejadorClavePublica(almacen, tokens));
-        servidor.setExecutor(hilos);
+        servidor.setExecutor(Executors.newFixedThreadPool(16));
     }
 
     public void iniciar() {
         servidor.start();
     }
 
-    public void parar() {
-        servidor.stop(0);
-        hilos.shutdownNow();
-    }
-
     public int puerto() {
         return servidor.getAddress().getPort();
     }
 
-    // Contexto TLS con el certificado y la clave privada del servidor (servidor.p12, creado con keytool)
+    // Carga el certificado y la clave privada de servidor.p12 para TLS
     public static SSLContext contextoTLS(Path almacen, char[] claveAlmacen) throws IOException, GeneralSecurityException {
         KeyStore ks = KeyStore.getInstance("PKCS12");
         try (InputStream in = Files.newInputStream(almacen)) {
@@ -90,8 +79,7 @@ public class ServidorHTTPS {
         return ssl;
     }
 
-    // Contraseña del almacén del servidor: variable de entorno CYS_CLAVE_ALMACEN o se pregunta por consola.
-    // No se guarda en el código ni en el repositorio.
+    // Contraseña de servidor.p12: de CYS_CLAVE_ALMACEN o por consola, nunca guardada en el código
     private static char[] claveAlmacen() throws IOException {
         String entorno = System.getenv("CYS_CLAVE_ALMACEN");
         if (entorno != null && !entorno.isEmpty()) {
@@ -105,7 +93,7 @@ public class ServidorHTTPS {
         return new java.io.BufferedReader(new java.io.InputStreamReader(System.in, StandardCharsets.UTF_8)).readLine().toCharArray();
     }
 
-    // Pimienta: variable de entorno CYS_PIMIENTA (Base64) o servidor_secretos/pimienta.key; se crea la primera vez
+    // Pimienta: de CYS_PIMIENTA o de pimienta.key; si no existe, se crea
     public static byte[] cargarPimienta(Path directorioSecretos) throws IOException {
         String entorno = System.getenv("CYS_PIMIENTA");
         if (entorno != null && !entorno.isBlank()) {
@@ -129,7 +117,8 @@ public class ServidorHTTPS {
 
         Path almacen = secretos.resolve("servidor.p12");
         if (!Files.isRegularFile(almacen)) {
-        System.err.println("No existe " + almacen + ". Arranca el servidor con ejecutar\\EjecutarServidor.bat (crea el certificado si falta)");            System.exit(1);
+            System.err.println("No existe " + almacen + ". Arranca el servidor con ejecutar\\EjecutarServidor.bat (crea el certificado si falta)");            
+            System.exit(1);
         }
         char[] clave = claveAlmacen();
         SSLContext ssl = contextoTLS(almacen, clave);

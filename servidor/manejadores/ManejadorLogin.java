@@ -13,11 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
-/**
- * POST /LOGIN (no protegido). Recibe usuario y claveLogin. Si el hash PBKDF2 coincide devuelve el token de
- * sesión, la clave pública, la privada cifrada y la lista de archivos (solo metadatos: el contenido se pide
- * con /BAJAR). Si falla, 401 con un mensaje genérico que no dice si el usuario existe.
- */
+// POST /LOGIN (sin token): si el hash coincide devuelve token, claves y lista de archivos; si no, 401 genérico
 public class ManejadorLogin extends ManejadorBase {
 
     public static final String MENSAJE_INCORRECTO = "Usuario o clave incorrectos";
@@ -37,7 +33,7 @@ public class ManejadorLogin extends ManejadorBase {
 
         Properties perfil = Protocolo.usuarioValido(usuario) ? almacen.leerPerfil(usuario) : null;
         if (perfil == null) {
-            hash.verificarFalso(claveLogin);   // mismo tiempo de respuesta que con un usuario real
+            hash.verificarFalso(claveLogin);
             throw new ErrorHttp(401, MENSAJE_INCORRECTO);
         }
         Base64.Decoder b64 = Base64.getDecoder();
@@ -58,7 +54,7 @@ public class ManejadorLogin extends ManejadorBase {
         responderCampos(ex, 200, respuesta);
     }
 
-    // archivos=N y, por cada uno, archivo.i.id / .nombre / .claveAESCifrada / .emisor (/ .firma)
+    // Añade la lista de archivos numerada: archivos=N y archivo.i.id/.nombre/.claveAESCifrada/.emisor/.firma
     static void anadirLista(Map<String, String> respuesta, List<ArchivoGuardado> archivos) {
         respuesta.put(Protocolo.CAMPO_ARCHIVOS, String.valueOf(archivos.size()));
         for (int i = 0; i < archivos.size(); i++) {

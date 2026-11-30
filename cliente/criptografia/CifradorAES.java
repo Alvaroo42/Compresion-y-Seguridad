@@ -18,7 +18,6 @@ public class CifradorAES {
     public static final int TAM_CLAVE_BITS = 128;
     public static final int TAM_CLAVE_BYTES = TAM_CLAVE_BITS / 8;
     public static final int TAM_IV = 16;
-    private static final int TAM_BUFFER = 64 * 1024;
     private static final SecureRandom RANDOM = new SecureRandom();
 
 
@@ -73,7 +72,7 @@ public class CifradorAES {
         out.write(iv);
         
         try (CipherOutputStream flujoCifrado = new CipherOutputStream(out, cipher)) {
-            copiar(in, flujoCifrado);
+            in.transferTo(flujoCifrado);
         }
     }
 
@@ -88,8 +87,7 @@ public class CifradorAES {
         Cipher cipher = crearCipher(Cipher.DECRYPT_MODE, clave16Bytes, iv);
 
         try (CipherInputStream flujoDescifrado = new CipherInputStream(in, cipher)) {
-            copiar(flujoDescifrado, out);
-            out.flush();
+            flujoDescifrado.transferTo(out);
         }
     }
 
@@ -104,15 +102,6 @@ public class CifradorAES {
     private static void comprobarClave(byte[] clave) throws GeneralSecurityException {
         if (clave == null || clave.length != TAM_CLAVE_BYTES) {
             throw new GeneralSecurityException("La clave AES-128 debe tener exactamente 16 bytes");
-        }
-    }
-
-    // Cargar el archivo en pequeños bloques
-    private static void copiar(InputStream in, OutputStream out) throws IOException {
-        byte[] buffer = new byte[TAM_BUFFER];
-        int leidos;
-        while ((leidos = in.read(buffer)) != -1) {
-            out.write(buffer, 0, leidos);
         }
     }
 }

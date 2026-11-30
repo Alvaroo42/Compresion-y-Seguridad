@@ -82,10 +82,9 @@ public class Interfaz {
         estado.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
     }
 
-    // ------------------------------------------------------------------ acceso
+    // ACCESO
 
-    // Ventana de inicio de sesión: un JFrame normal, con la barra de título de Windows (minimizar, maximizar y
-    // cerrar) y su botón en la barra de tareas, para poder traerla al frente con un clic como cualquier programa.
+    // Pide usuario, contraseña
     private void pedirAcceso(String usuarioPrevio) {
         java.awt.Point posicion = null;
         if (ventanaAcceso != null) {   // si se vuelve a pedir el acceso, la ventana nueva sale donde estaba la anterior
@@ -261,7 +260,6 @@ public class Interfaz {
     }
     
     // La contraseña del almacén de confianza no es secreta: solo contiene el certificado PÚBLICO del servidor
-    // (igual que el almacén cacerts de Java, cuya contraseña es "changeit"). Se puede cambiar con CYS_CLAVE_CONFIANZA.
     private static char[] claveConfianza() {
         String clave = System.getenv("CYS_CLAVE_CONFIANZA");
         return (clave == null || clave.isEmpty() ? "cys-confianza" : clave).toCharArray();
@@ -282,7 +280,7 @@ public class Interfaz {
         return dialogo;
     }
 
-    // ------------------------------------------------------------------ ventana principal
+    // VENTANA PRINCIPAL
 
     private void abrirVentanaPrincipal(List<DetalleArchivo> archivos) {
         JPanel barra = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -347,7 +345,7 @@ public class Interfaz {
         enSegundoPlano("Bajando y descifrando " + elegido.nombre() + "...", () -> sesion.descifrar(elegido, carpeta), this::abrir);
     }
 
-    // 7.4: abrir automáticamente el archivo descifrado
+    // Abrir automáticamente el archivo descifrado
     private void abrir(Path destino) {
         mostrarLista(sesion.listar());
         boolean puedeAbrir = Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN);
@@ -398,7 +396,7 @@ public class Interfaz {
                 + (archivos.size() == 1 ? " archivo" : " archivos") + "  ·  doble clic para descifrar");
     }
 
-    // 7.6 Cerrar sesión: se borran de memoria el token y las claves y se vuelve a la pantalla de acceso
+    // Cerrar sesión: se borran de memoria el token y las claves y se vuelve a la pantalla de acceso
     private void cerrarSesion() {
         String usuario = sesion.getUsuario();
         sesion.close();
@@ -407,7 +405,7 @@ public class Interfaz {
         pedirAcceso(usuario);
     }
 
-    // ------------------------------------------------------------------ segundo plano y errores
+    // SEGUNDO PLANO Y ERRORES
 
     private <T> void enSegundoPlano(String texto, Tarea<T> tarea, Consumer<T> alTerminar) {
         ocupado(true, texto);

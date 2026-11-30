@@ -31,16 +31,16 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 
-/**
- * Toda la lógica y todo el cifrado están aquí, en el cliente. Es el mismo flujo de la fase 1, pero donde antes
- * se leía o escribía en datos/ ahora se llama al servidor (ClienteServidor). Al servidor solo llegan datos
- * cifrados; la contraseña y la clave de datos nunca salen de este equipo.
+/*
+ Toda la lógica y todo el cifrado están aquí, en el cliente. Es el mismo flujo de la fase 1, pero donde antes
+ se leía o escribía en datos/ ahora se llama al servidor (ClienteServidor). Al servidor solo llegan datos
+ cifrados; la contraseña y la clave de datos nunca salen de este equipo.
  */
+
 public class ServicioCifrado {
 
     // Un archivo de la lista (la interfaz muestra su nombre original y, si es compartido, quién lo envió)
-    public record DetalleArchivo(String id, String nombre, String emisor, boolean propio,
-                                 byte[] claveAESCifrada, String nombreCifrado, byte[] firma) {
+    public record DetalleArchivo(String id, String nombre, String emisor, boolean propio, byte[] claveAESCifrada, String nombreCifrado, byte[] firma) {
         @Override
         public String toString() {
             return propio ? nombre : nombre + "     (compartido por " + emisor + ")";
@@ -48,8 +48,7 @@ public class ServicioCifrado {
     }
 
     // Lo que queda en memoria tras iniciar sesión
-    public record DatosSesion(String token, Instant caducidad, PrivateKey clavePrivada, PublicKey clavePublica,
-                              List<DetalleArchivo> archivos) {
+    public record DatosSesion(String token, Instant caducidad, PrivateKey clavePrivada, PublicKey clavePublica, List<DetalleArchivo> archivos) {
     }
 
     private final ClienteServidor red;
@@ -59,7 +58,7 @@ public class ServicioCifrado {
         this.red = red;
     }
 
-    // 7.1 Registro: validar, derivar las dos claves, generar RSA-2048, cifrar la privada con la clave de datos
+    // Registro: validar, derivar las dos claves, generar RSA-2048, cifrar la privada con la clave de datos
     // y mandar al servidor usuario, clave de login, pública y privada cifrada.
     public void registrarUsuario(String usuario, char[] contrasena) throws GeneralSecurityException, IOException {
         if (!Protocolo.usuarioValido(usuario)) {
@@ -78,7 +77,7 @@ public class ServicioCifrado {
         }
     }
 
-    // 7.2 Login: derivar de nuevo las dos claves, mandar la de login y, con la respuesta, descifrar la privada
+    // Login: derivar de nuevo las dos claves, mandar la de login y, con la respuesta, descifrar la privada
     // con la de datos y preparar la lista de archivos.
     public DatosSesion iniciarSesion(String usuario, char[] contrasena) throws GeneralSecurityException, IOException {
         if (!Protocolo.usuarioValido(usuario)) {
@@ -104,7 +103,7 @@ public class ServicioCifrado {
         }
     }
 
-    // 7.3 Cifrar y subir: clave AES K nueva, cifrar el archivo (AES-CTR, por bloques) a un temporal en Base64,
+    // Cifrar y subir: clave AES K nueva, cifrar el archivo (AES-CTR, por bloques) a un temporal en Base64,
     // cifrar K con la propia clave pública, cifrar también el nombre con K, firmar y subir.
     public DetalleArchivo cifrarYSubir(String token, String usuario, PrivateKey privada, PublicKey publica, Path archivo)
             throws GeneralSecurityException, IOException {
@@ -130,9 +129,8 @@ public class ServicioCifrado {
         }
     }
 
-    // 7.4 Bajar, comprobar la firma, descifrar y guardar en la carpeta elegida (sin sobrescribir nada)
-    public Path descifrarArchivo(String token, String usuario, PrivateKey privada, PublicKey publica,
-                                 DetalleArchivo archivo, Path carpetaDestino) throws GeneralSecurityException, IOException {
+    // Bajar, comprobar la firma, descifrar y guardar en la carpeta elegida (sin sobrescribir nada)
+    public Path descifrarArchivo(String token, String usuario, PrivateKey privada, PublicKey publica, DetalleArchivo archivo, Path carpetaDestino) throws GeneralSecurityException, IOException {
         Path temporal = Files.createTempFile("cys-", ".cif");
         byte[] k = null;
         try {
@@ -158,7 +156,7 @@ public class ServicioCifrado {
         }
     }
 
-    // 7.5 Compartir: descifrar K con la propia privada, cifrarla con la pública del destinatario y subir el
+    // Compartir: descifrar K con la propia privada, cifrarla con la pública del destinatario y subir el
     // mismo .cif a la carpeta del destinatario. El archivo no se vuelve a cifrar.
     public void compartirArchivo(String token, String usuario, PrivateKey privada, PublicKey publica,
                                  DetalleArchivo archivo, String destinatario) throws GeneralSecurityException, IOException {
@@ -169,21 +167,24 @@ public class ServicioCifrado {
             throw new IllegalArgumentException("No puedes compartir un archivo contigo mismo");
         }
         PublicKey publicaDestinatario = CifradoRSA.cargarClavePublica(red.clavePublica(token, destinatario));
-        byte[] k = CifradoRSA.descifrarClaveAES(archivo.claveAESCifrada(), privada);
         Path temporal = Files.createTempFile("cys-", ".cif");
+        byte[] k = null;
         try {
+            k = CifradoRSA.descifrarClaveAES(archivo.claveAESCifrada(), privada);
             byte[] kParaDestinatario = CifradoRSA.cifrarClaveAES(k, publicaDestinatario);
             red.bajar(token, archivo.id(), temporal);
             comprobarFirma(token, usuario, publica, archivo, temporal);   // no se reenvía nada manipulado
             byte[] firma = FirmaDigital.firmar(privada, kParaDestinatario, archivo.nombreCifrado(), temporal);
             red.subir(token, temporal, archivo.nombreCifrado(), kParaDestinatario, firma, destinatario);
         } finally {
-            Arrays.fill(k, (byte) 0);
+            if (k != null) {
+                Arrays.fill(k, (byte) 0);
+            }
             Files.deleteIfExists(temporal);
         }
     }
 
-    // ------------------------------------------------------------------ auxiliares
+    // AUXILIARES
 
     // Mejora: la firma se comprueba con la clave pública de quien envió el archivo
     private void comprobarFirma(String token, String usuario, PublicKey publica, DetalleArchivo archivo, Path cif)
@@ -213,8 +214,8 @@ public class ServicioCifrado {
                 remoto.claveAESCifrada(), remoto.nombreCifrado(), remoto.firma());
     }
 
-    // Mejora opcional de la guía (4.1): el nombre original también va cifrado con la clave del archivo,
-    // así el servidor no sabe cómo se llaman los archivos. nombreCifrado = Base64(IV ‖ AES-CTR(K, nombre))
+    // Mejora: el nombre original también va cifrado con la clave del archivo,
+    // así el servidor no sabe cómo se llaman los archivos.
     private static String cifrarNombre(String nombre, byte[] k) throws GeneralSecurityException {
         return Base64.getEncoder().encodeToString(CifradorAES.cifrar(nombre.getBytes(StandardCharsets.UTF_8), k));
     }
@@ -225,7 +226,7 @@ public class ServicioCifrado {
 
     // El nombre lo pone quien envía el archivo: se quitan caracteres que no valen en Windows o que podrían
     // sacar el archivo de la carpeta elegida
-    static String nombreSeguro(String nombre) {
+    private static String nombreSeguro(String nombre) {
         String limpio = nombre.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim();
         while (limpio.startsWith(".")) {
             limpio = limpio.substring(1);

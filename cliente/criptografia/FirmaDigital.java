@@ -11,12 +11,10 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Signature;
 
-/**
- * Mejora: firma digital e integridad de los archivos. Quien sube un archivo lo firma con su clave privada:
- *   σ = S_{k_emisor}^{SHA3-256withRSA}( "CyS-v2|firma|" ‖ K* ‖ nombre cifrado ‖ .cif )
- * y quien lo descarga lo comprueba con la clave pública del emisor antes de descifrar. Si el servidor (o
- * alguien que haya entrado en él) cambia un solo byte del archivo, de su nombre o de su clave cifrada, la
- * firma ya no coincide. AES-CTR por sí solo no detecta cambios; la firma sí, y además demuestra quién lo envió.
+/*
+ Quien sube un archivo lo firma con su clave privada, y quien lo descarga lo comprueba con la clave pública del emisor antes de descifrar. 
+ Si el servidor (o alguien que haya entrado en él) cambia un solo byte del archivo, de su nombre o de su clave cifrada, la
+ firma ya no coincide. AES-CTR por sí solo no detecta cambios; la firma sí, y además demuestra quién lo envió.
  */
 public class FirmaDigital {
 

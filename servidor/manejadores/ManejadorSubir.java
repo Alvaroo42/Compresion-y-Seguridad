@@ -13,12 +13,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * POST /SUBIR (protegido con token). Cuerpo = bytes del .cif; cabeceras Nombre, ClaveAESCifrada y, opcional,
- * Destinatario (y Firma, mejora). Sin destinatario se guarda en la carpeta del usuario del token; con
- * destinatario, en la carpeta del destinatario con emisor = usuario del token. El servidor solo comprueba que
- * el destinatario existe: no puede leer nada. Responde 201 con el id del archivo.
- */
+// POST /SUBIR (con token): guarda el .cif en tu carpeta, o en la del Destinatario si se comparte; responde 201 con el id
 public class ManejadorSubir extends ManejadorBase {
 
     private static final long TAM_MAXIMO = 4L * 1024 * 1024 * 1024;
@@ -31,7 +26,7 @@ public class ManejadorSubir extends ManejadorBase {
     protected void procesar(HttpExchange ex) throws Exception {
         String emisor = usuarioDelToken(ex);
         String nombre = ex.getRequestHeaders().getFirst(Protocolo.CABECERA_NOMBRE);
-        binario(nombre, 1, 4096);   // el nombre llega en Base64 (cifrado por el cliente)
+        binario(nombre, 1, 4096);
         byte[] claveAES = binario(ex.getRequestHeaders().getFirst(Protocolo.CABECERA_CLAVE_AES), 1, 1024);
         String firma = ex.getRequestHeaders().getFirst(Protocolo.CABECERA_FIRMA);
         if (firma != null) {

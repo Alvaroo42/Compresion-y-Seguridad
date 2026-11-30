@@ -10,18 +10,9 @@ import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
 
-/**
- * El servidor recibe la clave de login (16 bytes) y la vuelve a resumir con PBKDF2, un algoritmo lento a
- * propósito: si alguien roba la carpeta de datos, no puede usar los hashes para entrar y probar contraseñas
- * le sale muy caro.
- *   hashLogin = PBKDF2-HMAC-SHA256(HMAC-SHA256(pimienta, claveLogin), salt, iteraciones)
- * - pimienta: secreto de 32 bytes común a todo el servidor, guardado FUERA de servidor_datos. Se aplica antes
- *   con HMAC-SHA256: sin ella, los hashes robados no sirven para nada.
- * - salt: 16 bytes aleatorios por usuario, guardados en su perfil.
- * - iteraciones: el coste. Se guardan junto al hash para poder subirlas más adelante sin romper los usuarios
- *   antiguos.
- * Todo viene incluido en Java (PBKDF2WithHmacSHA256 y HmacSHA256): no hace falta ninguna librería externa.
- */
+// Guarda la clave de login con PBKDF2, que es lento a propósito para que probar claves robadas salga caro.
+// Cada usuario tiene su propia sal, y se añade una pimienta común guardada fuera de servidor_datos.
+// Todo viene incluido en Java, sin librerías externas.
 public class HashClaveLogin {
 
     public static final String ALGORITMO = "pbkdf2-sha256";
@@ -29,7 +20,7 @@ public class HashClaveLogin {
     public static final int TAM_HASH = 32;
     public static final int TAM_PIMIENTA = 32;
 
-    // Coste de PBKDF2-HMAC-SHA256. El recomendado por OWASP: 600 000 iteraciones
+    // Coste de PBKDF2-HMAC-SHA256. Se puede subir más adelante sin romper los usuarios antiguos, porque se guarda en su perfil.
     public record Parametros(int iteraciones) {
     }
 
@@ -58,8 +49,7 @@ public class HashClaveLogin {
         return pimienta;
     }
 
-    // 1) HMAC-SHA256 con la pimienta como clave. 2) PBKDF2 con el salt del usuario.
-    // PBKDF2 de Java recibe la contraseña como char[], así que el resultado del HMAC (bytes) se le pasa en Base64.
+    // hash = PBKDF2(HMAC(pimienta, claveLogin), salt); el HMAC va en Base64 porque PBKDF2 de Java pide char[]
     public byte[] calcular(byte[] claveLogin, byte[] salt, Parametros p) {
         byte[] conPimienta = null;
         char[] entrada = null;
@@ -87,8 +77,7 @@ public class HashClaveLogin {
         }
     }
 
-    // Repite el cálculo con el salt y los parámetros guardados y compara con MessageDigest.isEqual,
-    // que tarda lo mismo acierte o falle (no da pistas por el tiempo de respuesta)
+    // Recalcula el hash y lo compara con isEqual, que tarda lo mismo acierte o falle
     public boolean verificar(byte[] claveLogin, byte[] salt, Parametros p, byte[] hashGuardado) {
         byte[] calculado = calcular(claveLogin, salt, p);
         try {
@@ -98,8 +87,7 @@ public class HashClaveLogin {
         }
     }
 
-    // Para usuarios que no existen se hace el mismo trabajo, así la respuesta tarda lo mismo y no revela
-    // qué nombres de usuario están registrados
+    // Hace el mismo cálculo para usuarios inexistentes, así el tiempo de respuesta no revela quién está registrado
     public void verificarFalso(byte[] claveLogin) {
         Arrays.fill(calcular(claveLogin, saltFalso, RECOMENDADOS), (byte) 0);
     }
