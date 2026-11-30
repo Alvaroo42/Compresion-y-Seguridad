@@ -19,16 +19,24 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.InputStream;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
 import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
+
+import java.io.InputStream;
+import java.security.KeyStore;
+import java.security.cert.X509Certificate;
+import java.util.Collections;
 
 /**
  * Interfaz Swing del cliente. Toda la criptografía se hace en este equipo (SesionRemota → ServicioCifrado);
@@ -42,8 +50,7 @@ public class Interfaz {
     private static final String TITULO = "Almacén seguro";
 
     private SesionRemota sesion;
-    private String servidor = System.getProperty("cys.servidor", "localhost:8443");
-    private JFrame ventana;
+    private final String servidor = direccionServidor();    private JFrame ventana;
     private final DefaultListModel<DetalleArchivo> modelo = new DefaultListModel<>();
     private final JList<DetalleArchivo> lista = new JList<>(modelo);
     private final JLabel estado = new JLabel(" ");
@@ -78,18 +85,15 @@ public class Interfaz {
 
     // ------------------------------------------------------------------ acceso
 
-    // Pide usuario, contraseña y servidor
+    // Pide usuario, contraseña
     private void pedirAcceso(String usuarioPrevio) {
         JTextField campoUsuario = new JTextField(usuarioPrevio, 18);
         JPasswordField campoContrasena = new JPasswordField(18);
-        JTextField campoServidor = new JTextField(servidor, 18);
         JPanel panel = new JPanel(new GridLayout(0, 1, 0, 4));
         panel.add(new JLabel("Usuario:"));
         panel.add(campoUsuario);
         panel.add(new JLabel("Contraseña (mínimo 8 caracteres):"));
         panel.add(campoContrasena);
-        panel.add(new JLabel("Servidor (nombre:puerto):"));
-        panel.add(campoServidor);
 
         String[] opciones = {"Entrar", "Registrarse"};
         int eleccion = JOptionPane.showOptionDialog(null, panel, TITULO, JOptionPane.DEFAULT_OPTION,
@@ -99,7 +103,6 @@ public class Interfaz {
         }
         String usuario = campoUsuario.getText().trim();
         char[] contrasena = campoContrasena.getPassword();
-        servidor = campoServidor.getText().trim();
 
         boolean registrar = eleccion == 1;
         if (registrar && !confirmarRegistro(contrasena)) {
@@ -199,6 +202,33 @@ public class Interfaz {
         SwingUtilities.invokeLater(() -> etiqueta.setText(texto));
     }
 
+    // Dirección del servidor: -Dcys.servidor si se pasa; si no, la IP de red que figura en el certificado del
+    // servidor (cliente_confianza.p12), que EjecutarServidor.bat crea con las IP del PC servidor.
+    private static String direccionServidor() {
+        String propiedad = System.getProperty("cys.servidor");
+        if (propiedad != null && !propiedad.isBlank()) {
+            return propiedad.trim();
+        }
+        Path confianza = Path.of(System.getProperty("cys.confianza", "cliente_confianza.p12"));
+        try (InputStream entrada = Files.newInputStream(confianza)) {
+            KeyStore almacen = KeyStore.getInstance("PKCS12");
+            almacen.load(entrada, claveConfianza());
+            for (String alias : Collections.list(almacen.aliases())) {
+                if (almacen.getCertificate(alias) instanceof X509Certificate cert && cert.getSubjectAlternativeNames() != null) {
+                    for (List<?> nombre : cert.getSubjectAlternativeNames()) {
+                        // tipo 7 = iPAddress (RFC 5280)
+                        if (Integer.valueOf(7).equals(nombre.get(0)) && !"127.0.0.1".equals(nombre.get(1))) {
+                            return nombre.get(1) + ":8443";
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // Si falta el almacén o no se puede leer, se avisa al pulsar Entrar (acceder)
+        }
+        return "localhost:8443";
+    }
+    
     // La contraseña del almacén de confianza no es secreta: solo contiene el certificado PÚBLICO del servidor
     // (igual que el almacén cacerts de Java, cuya contraseña es "changeit"). Se puede cambiar con CYS_CLAVE_CONFIANZA.
     private static char[] claveConfianza() {
@@ -415,7 +445,6 @@ public class Interfaz {
         for (Throwable causa = e; causa != null; causa = causa.getCause()) {
             if (causa instanceof SSLException || causa instanceof java.security.cert.CertificateException) {
                 return "No se puede establecer una conexión segura con " + servidor + ".\n"
-                        + "El certificado del servidor no es el esperado: o no incluye esta dirección (genéralo con\n"
                         + "El certificado del servidor no es el esperado: o no incluye esta dirección (en el PC servidor\n"
                         + "ejecuta \"EjecutarServidor.bat nuevo\") o el cliente_confianza.p12 de este equipo no es el del\n"
                         + "servidor (vuelve a copiarlo)." + detalle;
