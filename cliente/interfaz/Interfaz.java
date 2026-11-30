@@ -32,18 +32,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
-
-import java.io.InputStream;
-import java.security.KeyStore;
 import java.security.cert.X509Certificate;
-import java.util.Collections;
 
 /**
  * Interfaz Swing del cliente. Toda la criptografía se hace en este equipo (SesionRemota → ServicioCifrado);
  * al servidor solo le llega lo que ya va cifrado. Lo que usa la red se ejecuta en segundo plano para que la
  * ventana no se congele con archivos grandes.
  *
- * Opciones (java -D...): cys.servidor (localhost:8443 por defecto) y cys.confianza (cliente_confianza.p12).
+ * Opciones (java -D...): cys.servidor (por defecto, la IP del certificado de cliente_confianza.p12, puerto 8443) y cys.confianza (cliente_confianza.p12).
  */
 public class Interfaz {
 
@@ -85,7 +81,7 @@ public class Interfaz {
 
     // ------------------------------------------------------------------ acceso
 
-    // Pide usuario, contraseña
+    // Pide usuario y contraseña
     private void pedirAcceso(String usuarioPrevio) {
         JTextField campoUsuario = new JTextField(usuarioPrevio, 18);
         JPasswordField campoContrasena = new JPasswordField(18);

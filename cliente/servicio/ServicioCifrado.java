@@ -169,16 +169,19 @@ public class ServicioCifrado {
             throw new IllegalArgumentException("No puedes compartir un archivo contigo mismo");
         }
         PublicKey publicaDestinatario = CifradoRSA.cargarClavePublica(red.clavePublica(token, destinatario));
-        byte[] k = CifradoRSA.descifrarClaveAES(archivo.claveAESCifrada(), privada);
         Path temporal = Files.createTempFile("cys-", ".cif");
+        byte[] k = null;
         try {
+            k = CifradoRSA.descifrarClaveAES(archivo.claveAESCifrada(), privada);
             byte[] kParaDestinatario = CifradoRSA.cifrarClaveAES(k, publicaDestinatario);
             red.bajar(token, archivo.id(), temporal);
             comprobarFirma(token, usuario, publica, archivo, temporal);   // no se reenvía nada manipulado
             byte[] firma = FirmaDigital.firmar(privada, kParaDestinatario, archivo.nombreCifrado(), temporal);
             red.subir(token, temporal, archivo.nombreCifrado(), kParaDestinatario, firma, destinatario);
         } finally {
-            Arrays.fill(k, (byte) 0);
+            if (k != null) {
+                Arrays.fill(k, (byte) 0);
+            }
             Files.deleteIfExists(temporal);
         }
     }
@@ -225,7 +228,7 @@ public class ServicioCifrado {
 
     // El nombre lo pone quien envía el archivo: se quitan caracteres que no valen en Windows o que podrían
     // sacar el archivo de la carpeta elegida
-    static String nombreSeguro(String nombre) {
+    private static String nombreSeguro(String nombre) {
         String limpio = nombre.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim();
         while (limpio.startsWith(".")) {
             limpio = limpio.substring(1);

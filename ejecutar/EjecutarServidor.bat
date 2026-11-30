@@ -21,6 +21,10 @@ set "NUEVO="
 if /i "%~1"=="nuevo" (set "NUEVO=1" & shift)
 set "PUERTO=%~1"
 
+:: keytool no siempre esta en el PATH (el instalador de Oracle solo pone java y javac): se busca en el JDK
+set "KEYTOOL=keytool"
+where keytool >nul 2>nul || for /f "tokens=2 delims==" %%h in ('java -XshowSettings:properties -version 2^>^&1 ^| findstr /c:"java.home"') do for /f "tokens=*" %%t in ("%%h") do set "KEYTOOL=%%t\bin\keytool.exe"
+
 echo Compilando el servidor...
 javac -encoding UTF-8 -sourcepath . -d out servidor\ServidorHTTPS.java || goto error
 
@@ -41,7 +45,7 @@ exit /b 0
 
 :error
 echo.
-echo ERROR. Esta instalado el JDK 17 o superior (javac y keytool en el PATH)?
+echo ERROR. Esta instalado el JDK 17 o superior?
 pause
 exit /b 1
 
@@ -49,12 +53,12 @@ exit /b 1
 
 :comprobar_ip
 if not exist "%CERT%" exit /b 0
-keytool -printcert -file "%CERT%" > servidor_secretos\cert.txt 2>nul
+set "EN_CERT= "
+for /f "tokens=1,2" %%a in ('""%KEYTOOL%" -printcert -file "%CERT%""') do if "%%a"=="IPAddress:" call set "EN_CERT=%%EN_CERT%%%%b "
 set "FALTAN="
 for %%i in (%IPS%) do (
-  findstr /r /c:"IPAddress: %%i$" servidor_secretos\cert.txt >nul || call set "FALTAN=%%FALTAN%% %%i"
+  echo.%EN_CERT%| findstr /c:" %%i " >nul || call set "FALTAN=%%FALTAN%% %%i"
 )
-del servidor_secretos\cert.txt
 if not defined FALTAN exit /b 0
 echo.
 echo AVISO: el certificado no incluye la IP de este PC:%FALTAN%
@@ -78,19 +82,19 @@ del /q "%ALMACEN%" "%CERT%" cliente_confianza.p12 2>nul
 
 echo.
 echo [1/3] Par de claves RSA-2048 y certificado del servidor (%SAN%)
-keytool -genkeypair -alias servidor -keyalg RSA -keysize 2048 -validity 365 -storetype PKCS12 ^
+"%KEYTOOL%" -genkeypair -alias servidor -keyalg RSA -keysize 2048 -validity 365 -storetype PKCS12 ^
   -keystore "%ALMACEN%" -storepass:env CYS_CLAVE_ALMACEN ^
   -dname "CN=localhost, OU=CyS, O=Universidad de Alicante, C=ES" -ext "SAN=%SAN%" || exit /b 1
 echo [2/3] Exportar el certificado publico
-keytool -exportcert -alias servidor -keystore "%ALMACEN%" -storepass:env CYS_CLAVE_ALMACEN -rfc -file "%CERT%" || exit /b 1
+"%KEYTOOL%" -exportcert -alias servidor -keystore "%ALMACEN%" -storepass:env CYS_CLAVE_ALMACEN -rfc -file "%CERT%" || exit /b 1
 echo [3/3] Almacen de confianza del cliente
-keytool -importcert -alias servidor -file "%CERT%" -noprompt -storetype PKCS12 ^
+"%KEYTOOL%" -importcert -alias servidor -file "%CERT%" -noprompt -storetype PKCS12 ^
   -keystore cliente_confianza.p12 -storepass:env CYS_CLAVE_CONFIANZA || exit /b 1
 
 echo.
 echo Certificado creado para: %SAN%
 echo Huella SHA-256 (comparala con la que veas en cada cliente):
-keytool -printcert -file "%CERT%" | findstr /C:"SHA256:"
+"%KEYTOOL%" -printcert -file "%CERT%" | findstr /C:"SHA256:"
 echo Copia cliente_confianza.p12 a la carpeta del proyecto de cada PC cliente.
 echo.
 exit /b 0
