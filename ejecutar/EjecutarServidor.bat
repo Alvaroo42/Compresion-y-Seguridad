@@ -1,40 +1,40 @@
 @echo off
+:: Usar UTF-8 en la consola para que las tildes se vean bien
 chcp 65001 >nul
+:: Las variables que se creen aqui no salen de este script
 setlocal
-:: Servidor HTTPS (TLS 1.3) del almacen seguro v2. Hace todo en orden:
-::   1. Compila el servidor.
-::   2. Si no hay certificado, lo crea con keytool para localhost, 127.0.0.1 y las IP de red de este PC.
-::      Si ya hay uno y no incluye la IP actual de este PC (otra red), avisa y ofrece crear uno nuevo.
-::   3. Arranca el servidor.
+
 :: Uso:
-::   EjecutarServidor.bat               puerto 8443
-::   EjecutarServidor.bat 9443          otro puerto
-::   EjecutarServidor.bat nuevo [9443]  fuerza un certificado nuevo (caducado, contrasena olvidada...)
-:: Al crear el certificado la contrasena se pide UNA vez (oculta) y la usan keytool y el servidor.
-:: No se guarda en ningun fichero. Si existe la variable CYS_CLAVE_ALMACEN, se usa esa.
-:: Crear un certificado nuevo NO borra los usuarios ni la pimienta (servidor_secretos\pimienta.key).
+::   EjecutarServidor.bat               arranca en el puerto 8443
+::   EjecutarServidor.bat 9443          arranca en otro puerto
+::   EjecutarServidor.bat nuevo [9443]  crea antes un certificado nuevo (caducado, otra red...)
+:: Crear un certificado nuevo NO borra los usuarios ni la pimienta.
+
+:: Ir a la carpeta del proyecto (la carpeta padre de "ejecutar"), da igual desde donde se lance
 cd /d "%~dp0.."
 
 set "ALMACEN=servidor_secretos\servidor.p12"
 set "CERT=servidor_secretos\servidor.crt"
-set "NUEVO="
+:: Fichero con la contrasena aleatoria de servidor.p12 (servidor_secretos no se sube al repositorio)
+set "CLAVE=servidor_secretos\clave_almacen.txt"
+
+:: Leer los argumentos: "nuevo" (opcional) y el puerto (opcional)
 if /i "%~1"=="nuevo" (set "NUEVO=1" & shift)
 set "PUERTO=%~1"
 
+:: Compilar el servidor en la carpeta "out"; si falla, avisar y salir
 echo Compilando el servidor...
 javac -encoding UTF-8 -sourcepath . -d out servidor\ServidorHTTPS.java || goto error
 
-:: IPv4 de las tarjetas con puerta de enlace (la red real; ignora WSL, VirtualBox, Hyper-V...)
-set "IPS="
-for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "(Get-NetIPConfiguration | Where-Object IPv4DefaultGateway).IPv4Address.IPAddress"`) do call set "IPS=%%IPS%% %%i"
-
+:: Si falta el certificado o su contrasena (o se ha pedido uno nuevo), crear ambos
 if not exist "%ALMACEN%" set "NUEVO=1"
-if not defined NUEVO call :comprobar_ip
-if defined NUEVO (
-  call :certificado
-  if errorlevel 1 goto error
-)
+if not exist "%CLAVE%" set "NUEVO=1"
+if defined NUEVO call :certificado || goto error
 
+:: Leer la contrasena del fichero y pasarsela al servidor en CYS_CLAVE_ALMACEN (asi no la pide)
+set /p CYS_CLAVE_ALMACEN=<"%CLAVE%"
+
+:: Arrancar el servidor
 java -Dfile.encoding=UTF-8 -cp out servidor.ServidorHTTPS %PUERTO%
 pause
 exit /b 0
@@ -45,67 +45,39 @@ echo ERROR. Esta instalado el JDK 17 o superior (javac y keytool en el PATH)?
 pause
 exit /b 1
 
-:: ---------- subrutinas ----------
 
-:comprobar_ip
-if not exist "%CERT%" exit /b 0
-keytool -printcert -file "%CERT%" > servidor_secretos\cert.txt 2>nul
-set "FALTAN="
-for %%i in (%IPS%) do (
-  findstr /r /c:"IPAddress: %%i$" servidor_secretos\cert.txt >nul || call set "FALTAN=%%FALTAN%% %%i"
-)
-del servidor_secretos\cert.txt
-if not defined FALTAN exit /b 0
-echo.
-echo AVISO: el certificado no incluye la IP de este PC:%FALTAN%
-echo Los clientes de otros PC no podran conectar por esa IP. Si creas uno nuevo,
-echo hay que volver a copiar cliente_confianza.p12 a cada cliente.
-choice /c SN /m "Crear un certificado nuevo"
-if errorlevel 2 exit /b 0
-set "NUEVO=1"
-exit /b 0
-
+:: ---------- Crear el certificado del servidor ----------
 :certificado
-if not defined CYS_CLAVE_ALMACEN (
-  call :pedir_clave
-  if errorlevel 1 exit /b 1
-)
+:: Contrasena aleatoria: 24 bytes de un generador criptografico (RandomNumberGenerator) en hexadecimal (48 caracteres).
+:: Nadie tiene que escribirla ni recordarla: se guarda en servidor_secretos\clave_almacen.txt
+for /f "usebackq delims=" %%p in (`powershell -NoProfile -Command "$b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | ForEach-Object { $_.ToString('x2') })"`) do set "CYS_CLAVE_ALMACEN=%%p"
+if not defined CYS_CLAVE_ALMACEN exit /b 1
+:: La contrasena del almacen del cliente no es secreta (solo guarda el certificado publico)
 if not defined CYS_CLAVE_CONFIANZA set "CYS_CLAVE_CONFIANZA=cys-confianza"
-set "SAN=dns:localhost,ip:127.0.0.1"
-for %%i in (%IPS%) do call set "SAN=%%SAN%%,ip:%%i"
-if not exist servidor_secretos mkdir servidor_secretos
-del /q "%ALMACEN%" "%CERT%" cliente_confianza.p12 2>nul
 
-echo.
-echo [1/3] Par de claves RSA-2048 y certificado del servidor (%SAN%)
+:: Nombres con los que se podra conectar: localhost, 127.0.0.1 y las IP de red de este PC
+:: (solo tarjetas con puerta de enlace, asi se ignoran WSL, VirtualBox, Hyper-V...)
+for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "(Get-NetIPConfiguration | Where-Object IPv4DefaultGateway).IPv4Address.IPAddress -join ' '"`) do set "IPS=%%i"
+set "SAN=dns:localhost,ip:127.0.0.1"
+if defined IPS set "SAN=%SAN%,ip:%IPS: =,ip:%"
+
+:: Borrar el certificado anterior, si lo hay, y guardar la contrasena nueva
+mkdir servidor_secretos 2>nul
+del /q "%ALMACEN%" "%CERT%" "%CLAVE%" cliente_confianza.p12 2>nul
+>"%CLAVE%" echo %CYS_CLAVE_ALMACEN%
+
+:: 1) Par de claves RSA-2048 y certificado autofirmado del servidor, valido 1 ano
 keytool -genkeypair -alias servidor -keyalg RSA -keysize 2048 -validity 365 -storetype PKCS12 ^
   -keystore "%ALMACEN%" -storepass:env CYS_CLAVE_ALMACEN ^
   -dname "CN=localhost, OU=CyS, O=Universidad de Alicante, C=ES" -ext "SAN=%SAN%" || exit /b 1
-echo [2/3] Exportar el certificado publico
+:: 2) Exportar el certificado publico a servidor.crt
 keytool -exportcert -alias servidor -keystore "%ALMACEN%" -storepass:env CYS_CLAVE_ALMACEN -rfc -file "%CERT%" || exit /b 1
-echo [3/3] Almacen de confianza del cliente
+:: 3) Crear cliente_confianza.p12: lo unico en lo que confian los clientes
 keytool -importcert -alias servidor -file "%CERT%" -noprompt -storetype PKCS12 ^
   -keystore cliente_confianza.p12 -storepass:env CYS_CLAVE_CONFIANZA || exit /b 1
 
 echo.
 echo Certificado creado para: %SAN%
-echo Huella SHA-256 (comparala con la que veas en cada cliente):
-keytool -printcert -file "%CERT%" | findstr /C:"SHA256:"
 echo Copia cliente_confianza.p12 a la carpeta del proyecto de cada PC cliente.
 echo.
-exit /b 0
-
-:pedir_clave
-call :leer_oculta "Contrasena nueva para servidor.p12 (min. 6 caracteres)" CLAVE1
-if not defined CLAVE1 (echo No puede estar vacia. & goto pedir_clave)
-if "%CLAVE1:~5,1%"=="" (echo Minimo 6 caracteres. & goto pedir_clave)
-call :leer_oculta "Repitela" CLAVE2
-if not "%CLAVE1%"=="%CLAVE2%" (echo No coinciden. & goto pedir_clave)
-set "CYS_CLAVE_ALMACEN=%CLAVE1%"
-set "CLAVE1=" & set "CLAVE2="
-exit /b 0
-
-:leer_oculta
-set "%2="
-for /f "usebackq delims=" %%p in (`powershell -NoProfile -Command "$s = Read-Host '%~1' -AsSecureString; [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))"`) do set "%2=%%p"
 exit /b 0

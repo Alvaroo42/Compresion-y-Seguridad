@@ -33,10 +33,7 @@ import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 
-import java.io.InputStream;
-import java.security.KeyStore;
 import java.security.cert.X509Certificate;
-import java.util.Collections;
 
 /**
  * Interfaz Swing del cliente. Toda la criptografía se hace en este equipo (SesionRemota → ServicioCifrado);
@@ -50,7 +47,9 @@ public class Interfaz {
     private static final String TITULO = "Almacén seguro";
 
     private SesionRemota sesion;
-    private final String servidor = direccionServidor();    private JFrame ventana;
+    private final String servidor = direccionServidor();
+    private JFrame ventanaAcceso;   // ventana de inicio de sesión
+    private JFrame ventana;         // ventana principal
     private final DefaultListModel<DetalleArchivo> modelo = new DefaultListModel<>();
     private final JList<DetalleArchivo> lista = new JList<>(modelo);
     private final JLabel estado = new JLabel(" ");
@@ -85,29 +84,59 @@ public class Interfaz {
 
     // ------------------------------------------------------------------ acceso
 
-    // Pide usuario, contraseña
+    // Ventana de inicio de sesión: un JFrame normal, con la barra de título de Windows (minimizar, maximizar y
+    // cerrar) y su botón en la barra de tareas, para poder traerla al frente con un clic como cualquier programa.
     private void pedirAcceso(String usuarioPrevio) {
+        java.awt.Point posicion = null;
+        if (ventanaAcceso != null) {   // si se vuelve a pedir el acceso, la ventana nueva sale donde estaba la anterior
+            posicion = ventanaAcceso.getLocation();
+            ventanaAcceso.dispose();
+        }
+
         JTextField campoUsuario = new JTextField(usuarioPrevio, 18);
         JPasswordField campoContrasena = new JPasswordField(18);
-        JPanel panel = new JPanel(new GridLayout(0, 1, 0, 4));
-        panel.add(new JLabel("Usuario:"));
-        panel.add(campoUsuario);
-        panel.add(new JLabel("Contraseña (mínimo 8 caracteres):"));
-        panel.add(campoContrasena);
+        JPanel campos = new JPanel(new GridLayout(0, 1, 0, 4));
+        campos.add(new JLabel("Usuario:"));
+        campos.add(campoUsuario);
+        campos.add(new JLabel("Contraseña (mínimo 8 caracteres):"));
+        campos.add(campoContrasena);
 
-        String[] opciones = {"Entrar", "Registrarse"};
-        int eleccion = JOptionPane.showOptionDialog(null, panel, TITULO, JOptionPane.DEFAULT_OPTION,
-                JOptionPane.PLAIN_MESSAGE, null, opciones, opciones[0]);
-        if (eleccion < 0) {
-            System.exit(0);
+        JButton botonEntrar = new JButton("Entrar");
+        JButton botonRegistrarse = new JButton("Registrarse");
+        botonEntrar.addActionListener(e -> enviarAcceso(false, campoUsuario, campoContrasena));
+        botonRegistrarse.addActionListener(e -> enviarAcceso(true, campoUsuario, campoContrasena));
+        JPanel pie = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        pie.add(botonEntrar);
+        pie.add(botonRegistrarse);
+
+        JPanel contenido = new JPanel(new BorderLayout(0, 12));
+        contenido.setBorder(BorderFactory.createEmptyBorder(14, 18, 14, 18));
+        contenido.add(campos, BorderLayout.CENTER);
+        contenido.add(pie, BorderLayout.SOUTH);
+
+        ventanaAcceso = new JFrame(TITULO + " - Iniciar sesión");
+        ventanaAcceso.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);   // cerrar la ventana cierra el programa
+        ventanaAcceso.setContentPane(contenido);
+        ventanaAcceso.getRootPane().setDefaultButton(botonEntrar);              // Intro = Entrar
+        ventanaAcceso.pack();
+        ventanaAcceso.setMinimumSize(ventanaAcceso.getSize());
+        if (posicion != null) {
+            ventanaAcceso.setLocation(posicion);
+        } else {
+            ventanaAcceso.setLocationRelativeTo(null);
         }
+        ventanaAcceso.setVisible(true);
+        (usuarioPrevio.isEmpty() ? campoUsuario : campoContrasena).requestFocusInWindow();
+    }
+
+    // Botón Entrar o Registrarse de la ventana de acceso
+    private void enviarAcceso(boolean registrar, JTextField campoUsuario, JPasswordField campoContrasena) {
         String usuario = campoUsuario.getText().trim();
         char[] contrasena = campoContrasena.getPassword();
-
-        boolean registrar = eleccion == 1;
         if (registrar && !confirmarRegistro(contrasena)) {
             Arrays.fill(contrasena, '\0');
-            pedirAcceso(usuario);
+            campoContrasena.setText("");
+            campoContrasena.requestFocusInWindow();
             return;
         }
         acceder(registrar, usuario, contrasena);
@@ -122,14 +151,14 @@ public class Interfaz {
         panel.add(new JLabel(" "));
         panel.add(new JLabel("<html><b>Importante:</b> si olvidas la contraseña, nadie puede recuperar tus archivos,<br>"
                 + "ni siquiera el administrador del servidor.</html>"));
-        if (JOptionPane.showConfirmDialog(null, panel, "Crear cuenta", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+        if (JOptionPane.showConfirmDialog(ventanaAcceso, panel, "Crear cuenta", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
             return false;
         }
         char[] segunda = repetida.getPassword();
         boolean iguales = Arrays.equals(contrasena, segunda);
         Arrays.fill(segunda, '\0');
         if (!iguales) {
-            JOptionPane.showMessageDialog(null, "Las contraseñas no coinciden.", "Crear cuenta", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(ventanaAcceso, "Las contraseñas no coinciden.", "Crear cuenta", JOptionPane.WARNING_MESSAGE);
         }
         return iguales;
     }
@@ -138,7 +167,7 @@ public class Interfaz {
     private void acceder(boolean registrar, String usuario, char[] contrasena) {
         Path confianza = Path.of(System.getProperty("cys.confianza", "cliente_confianza.p12"));
         if (!Files.isRegularFile(confianza)) {
-            JOptionPane.showMessageDialog(null, "No se encuentra el certificado del servidor (" + confianza.toAbsolutePath()
+            JOptionPane.showMessageDialog(ventanaAcceso, "No se encuentra el certificado del servidor (" + confianza.toAbsolutePath()
                     + ").\nCópialo junto al programa: se crea en el PC servidor al ejecutar EjecutarServidor.bat.", TITULO, JOptionPane.ERROR_MESSAGE);
             Arrays.fill(contrasena, '\0');
             pedirAcceso(usuario);
@@ -146,7 +175,7 @@ public class Interfaz {
         }
 
         JLabel texto = new JLabel(registrar ? "Creando la cuenta (generando las claves RSA)..." : "Conectando con " + servidor + "...");
-        JDialog espera = ventanaEspera(texto);
+        JDialog espera = ventanaEspera(ventanaAcceso, texto);
         SesionRemota[] nueva = new SesionRemota[1];
         SwingWorker<List<DetalleArchivo>, Void> trabajo = new SwingWorker<>() {
             @Override
@@ -174,7 +203,7 @@ public class Interfaz {
         pie.add(cancelar);
         espera.add(pie, BorderLayout.SOUTH);
         espera.setSize(480, 160);
-        espera.setLocationRelativeTo(null);
+        espera.setLocationRelativeTo(ventanaAcceso);
         trabajo.execute();
         espera.setVisible(true);   // es modal: vuelve cuando termina el trabajo
 
@@ -186,14 +215,16 @@ public class Interfaz {
             List<DetalleArchivo> archivos = trabajo.get();
             sesion = nueva[0];
             if (registrar) {
-                JOptionPane.showMessageDialog(null, "Cuenta creada. Recuerda tu contraseña: sin ella no se pueden recuperar tus archivos.",
+                JOptionPane.showMessageDialog(ventanaAcceso, "Cuenta creada. Recuerda tu contraseña: sin ella no se pueden recuperar tus archivos.",
                         TITULO, JOptionPane.INFORMATION_MESSAGE);
             }
+            ventanaAcceso.dispose();   // se cierra el acceso y se abre la ventana principal
+            ventanaAcceso = null;
             abrirVentanaPrincipal(archivos);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException e) {
-            JOptionPane.showMessageDialog(null, mensajeDe(e.getCause(), true), "No se ha podido entrar", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(ventanaAcceso, mensajeDe(e.getCause(), true), "No se ha podido entrar", JOptionPane.ERROR_MESSAGE);
             pedirAcceso(usuario);
         }
     }
@@ -236,14 +267,15 @@ public class Interfaz {
         return (clave == null || clave.isEmpty() ? "cys-confianza" : clave).toCharArray();
     }
 
-    private static JDialog ventanaEspera(JLabel texto) {
+    // Ventana de espera modal, encima de la ventana de acceso
+    private static JDialog ventanaEspera(JFrame padre, JLabel texto) {
         JProgressBar barra = new JProgressBar();
         barra.setIndeterminate(true);
         JPanel panel = new JPanel(new BorderLayout(0, 8));
         panel.setBorder(BorderFactory.createEmptyBorder(14, 18, 10, 18));
         panel.add(texto, BorderLayout.NORTH);
         panel.add(barra, BorderLayout.CENTER);
-        JDialog dialogo = new JDialog((JFrame) null, TITULO, true);
+        JDialog dialogo = new JDialog(padre, TITULO, true);
         dialogo.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         dialogo.setLayout(new BorderLayout());
         dialogo.add(panel, BorderLayout.CENTER);
