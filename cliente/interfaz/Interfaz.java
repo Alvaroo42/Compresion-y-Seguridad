@@ -136,7 +136,7 @@ public class Interfaz {
         Path confianza = Path.of(System.getProperty("cys.confianza", "cliente_confianza.p12"));
         if (!Files.isRegularFile(confianza)) {
             JOptionPane.showMessageDialog(null, "No se encuentra el certificado del servidor (" + confianza.toAbsolutePath()
-                    + ").\nCópialo junto al programa: se genera en el servidor con GenerarCertificado.bat.", TITULO, JOptionPane.ERROR_MESSAGE);
+                    + ").\nCópialo junto al programa: se crea en el PC servidor al ejecutar EjecutarServidor.bat.", TITULO, JOptionPane.ERROR_MESSAGE);
             Arrays.fill(contrasena, '\0');
             pedirAcceso(usuario);
             return;
@@ -416,8 +416,9 @@ public class Interfaz {
             if (causa instanceof SSLException || causa instanceof java.security.cert.CertificateException) {
                 return "No se puede establecer una conexión segura con " + servidor + ".\n"
                         + "El certificado del servidor no es el esperado: o no incluye esta dirección (genéralo con\n"
-                        + "GenerarCertificado.bat \"dns:localhost,ip:127.0.0.1,ip:<IP del servidor>\") o el\n"
-                        + "cliente_confianza.p12 de este equipo no es el del servidor." + detalle;
+                        + "El certificado del servidor no es el esperado: o no incluye esta dirección (en el PC servidor\n"
+                        + "ejecuta \"EjecutarServidor.bat nuevo\") o el cliente_confianza.p12 de este equipo no es el del\n"
+                        + "servidor (vuelve a copiarlo)." + detalle;
             }
         }
         for (Throwable causa = e; causa != null; causa = causa.getCause()) {

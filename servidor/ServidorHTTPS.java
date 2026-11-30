@@ -129,8 +129,7 @@ public class ServidorHTTPS {
 
         Path almacen = secretos.resolve("servidor.p12");
         if (!Files.isRegularFile(almacen)) {
-            System.err.println("No existe " + almacen + ". Genera el certificado con ejecutar\\GenerarCertificado.bat");
-            System.exit(1);
+        System.err.println("No existe " + almacen + ". Arranca el servidor con ejecutar\\EjecutarServidor.bat (crea el certificado si falta)");            System.exit(1);
         }
         char[] clave = claveAlmacen();
         SSLContext ssl = contextoTLS(almacen, clave);
