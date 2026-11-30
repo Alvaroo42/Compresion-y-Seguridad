@@ -13,10 +13,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Sesión de un usuario (antes SesionLocal). Guarda SOLO en memoria el token y la clave privada mientras dura
- * la sesión; es lo único que usa la interfaz. Al cerrar la sesión se borran (7.6).
+/*
+ Sesión de un usuario (antes SesionLocal). Guarda SOLO en memoria el token y la clave privada mientras dura
+ la sesión; es lo único que usa la interfaz. Al cerrar la sesión se borran.
  */
+
 public class SesionRemota implements AutoCloseable {
 
     private final ServicioCifrado servicio;
@@ -74,7 +75,7 @@ public class SesionRemota implements AutoCloseable {
         return usuario;
     }
 
-    // 7.6 Cerrar sesión: se borran de memoria el token y las claves
+    // Cerrar sesión: se borran de memoria el token y las claves
     @Override
     public void close() {
         token = null;
