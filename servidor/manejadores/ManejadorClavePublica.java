@@ -7,10 +7,7 @@ import servidor.seguridad.GestorTokens;
 
 import java.util.Properties;
 
-/**
- * GET /CLAVE_PUBLICA?usuario=<destinatario> (protegido con token). Devuelve la clave pública (X.509 en Base64)
- * del destinatario, que el cliente necesita para compartir. 404 si el usuario no existe.
- */
+// GET /CLAVE_PUBLICA?usuario=X (con token): devuelve la clave pública de X para compartir o verificar firmas; 404 si no existe
 public class ManejadorClavePublica extends ManejadorBase {
 
     public ManejadorClavePublica(AlmacenUsuarios almacen, GestorTokens tokens) {

@@ -9,10 +9,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * GET /BAJAR?id=<id> (protegido con token). Devuelve los bytes del .cif. El archivo se busca SOLO en la
- * carpeta del usuario del token: si el id es de otro usuario (o no existe) responde 404.
- */
+// GET /BAJAR?id=X (con token): devuelve el .cif solo si está en tu carpeta; si no, 404
 public class ManejadorBajar extends ManejadorBase {
 
     public ManejadorBajar(AlmacenUsuarios almacen, GestorTokens tokens) {

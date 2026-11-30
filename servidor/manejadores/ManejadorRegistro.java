@@ -15,11 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
 
-/**
- * POST /REGISTRO (no protegido). Recibe usuario, claveLogin, clavePublica y clavePrivadaCifrada.
- * Guarda el hash PBKDF2 de la clave de login (nunca la clave) y las claves tal cual llegan: la privada ya
- * viene cifrada por el cliente con su clave de datos. 201 si se crea, 409 si el usuario ya existe.
- */
+// POST /REGISTRO (sin token): guarda el hash PBKDF2 de la clave de login y las claves (la privada llega ya cifrada); 201 o 409
 public class ManejadorRegistro extends ManejadorBase {
 
     private final HashClaveLogin hash;
@@ -64,7 +60,7 @@ public class ManejadorRegistro extends ManejadorBase {
         responderTexto(ex, 201, "Usuario creado");
     }
 
-    // La clave pública tiene que ser una clave RSA de al menos 2048 bits en formato X.509
+    // Exige una clave pública RSA (X.509) de 2048 bits o más
     private static void comprobarClavePublica(byte[] x509) throws ErrorHttp {
         try {
             RSAPublicKey clave = (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(x509));

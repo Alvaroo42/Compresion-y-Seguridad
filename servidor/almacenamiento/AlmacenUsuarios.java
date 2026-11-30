@@ -17,14 +17,7 @@ import java.util.Properties;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-/**
- * Almacén del servidor: una carpeta por usuario. El servidor no cifra ni descifra nada; solo guarda y
- * devuelve bytes que ya llegan cifrados del cliente.
- *
- *   servidor_datos/usuarios/<usuario>/perfil.properties   hash de la clave de login, salt, parámetros, pública, privada cifrada
- *   servidor_datos/usuarios/<usuario>/archivos/<id>.cif   IV ‖ contenido cifrado (Base64, como en la fase 1)
- *   servidor_datos/usuarios/<usuario>/archivos/<id>.meta  nombre, clave AES cifrada (RSA), emisor
- */
+// Una carpeta por usuario con su perfil y sus archivos; el servidor solo guarda bytes que ya llegan cifrados
 public class AlmacenUsuarios {
 
     private static final String PERFIL = "perfil.properties";
@@ -40,14 +33,11 @@ public class AlmacenUsuarios {
         this.carpetaUsuarios = Files.createDirectories(directorioDatos.resolve("usuarios")).toAbsolutePath().normalize();
     }
 
-    // ------------------------------------------------------------------ usuarios
-
     public boolean existe(String usuario) {
         return Protocolo.usuarioValido(usuario) && Files.isRegularFile(carpetaDe(usuario).resolve(PERFIL));
     }
 
-    // Crea la carpeta del usuario y su perfil. createDirectory es atómico: si dos registros llegan a la vez
-    // con el mismo nombre, solo uno lo consigue y el otro recibe FileAlreadyExistsException.
+    // Crea la carpeta y el perfil; si dos se registran a la vez con el mismo nombre, solo uno lo consigue
     public void crear(String usuario, Map<String, String> perfil) throws IOException {
         Path carpeta = carpetaDe(usuario);
         Files.createDirectory(carpeta);
@@ -80,15 +70,12 @@ public class AlmacenUsuarios {
         }
     }
 
-    // ------------------------------------------------------------------ archivos
-
-    // Fichero temporal donde se va escribiendo una subida (en la misma carpeta, para poder moverlo de forma atómica)
+    // Temporal para la subida, en la misma carpeta para poder moverlo después de golpe
     public Path nuevoTemporal(String usuario) throws IOException {
         return Files.createTempFile(carpetaArchivos(usuario), ".subida-", ".tmp");
     }
 
-    // Guarda el .cif recibido y su .meta con un id nuevo (UUID). Primero el .cif y después el .meta: la lista
-    // se construye con los .meta, así que nunca aparece un archivo a medio guardar.
+    // Guarda el .cif y después el .meta, para que en la lista nunca salga un archivo a medio guardar
     public String guardarArchivo(String propietario, Path temporal, Map<String, String> meta) throws IOException {
         Path carpeta = carpetaArchivos(propietario);
         String id = UUID.randomUUID().toString();
@@ -135,10 +122,7 @@ public class AlmacenUsuarios {
         return archivos;
     }
 
-    // ------------------------------------------------------------------ rutas seguras
-
-    // Carpeta del usuario. Se valida el nombre y se comprueba que la ruta final queda dentro de usuarios/,
-    // así nadie puede escribir fuera de su carpeta con "../".
+    // Ruta de la carpeta del usuario; valida el nombre y que no se salga de usuarios/
     private Path carpetaDe(String usuario) {
         if (!Protocolo.usuarioValido(usuario)) {
             throw new IllegalArgumentException("Nombre de usuario no válido");
@@ -150,7 +134,7 @@ public class AlmacenUsuarios {
         return dentroDe(carpetaDe(usuario), ARCHIVOS);
     }
 
-    // ruta.normalize().startsWith(carpeta): si no se cumple, alguien ha intentado salir de la carpeta
+    // Comprueba que la ruta final sigue dentro de la carpeta, para que nadie salga de ella con "../"
     private static Path dentroDe(Path carpeta, String nombre) {
         Path ruta = carpeta.resolve(nombre).normalize();
         if (!ruta.startsWith(carpeta) || ruta.equals(carpeta)) {
@@ -159,6 +143,7 @@ public class AlmacenUsuarios {
         return ruta;
     }
 
+    // Escribe un archivo de forma atómica: primero a un temporal y luego lo mueve con ATOMIC_MOVE. Si falla, borra el temporal.
     private static void escribirAtomico(Path destino, String contenido) throws IOException {
         Path temporal = Files.createTempFile(destino.getParent(), ".escribiendo-", ".tmp");
         try {

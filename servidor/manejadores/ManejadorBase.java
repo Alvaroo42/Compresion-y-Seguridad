@@ -16,11 +16,7 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.Properties;
 
-/**
- * Lo común a todos los endpoints: método HTTP permitido, autenticación con el token, lectura de cuerpos con
- * límite de tamaño y respuestas. Los errores se responden con un mensaje genérico; los detalles internos se
- * quedan en la consola del servidor.
- */
+// Base de los endpoints: comprueba el método, el token y los tamaños, y responde errores genéricos (el detalle va a la consola)
 public abstract class ManejadorBase implements HttpHandler {
 
     protected final AlmacenUsuarios almacen;
@@ -55,8 +51,6 @@ public abstract class ManejadorBase implements HttpHandler {
         }
     }
 
-    // ------------------------------------------------------------------ autenticación
-
     // Usuario del token de "Authorization: Bearer <token>". El usuario sale siempre del token, nunca de un parámetro.
     protected String usuarioDelToken(HttpExchange ex) throws ErrorHttp {
         String cabecera = ex.getRequestHeaders().getFirst(Protocolo.CABECERA_AUTORIZACION);
@@ -69,9 +63,7 @@ public abstract class ManejadorBase implements HttpHandler {
         return usuario;
     }
 
-    // ------------------------------------------------------------------ peticiones
-
-    // Cuerpo clave=valor de /REGISTRO y /LOGIN (máximo 64 KB)
+    // Lee el cuerpo de la petición y lo interpreta como campos UTF-8 codificados en Base64; 413 si es demasiado grande
     protected Properties leerCampos(HttpExchange ex) throws IOException, ErrorHttp {
         ByteArrayOutputStream cuerpo = new ByteArrayOutputStream();
         try (InputStream in = ex.getRequestBody()) {
@@ -91,7 +83,7 @@ public abstract class ManejadorBase implements HttpHandler {
         }
     }
 
-    // Campo obligatorio en Base64 con un tamaño entre min y max bytes
+    // Decodifica un campo Base64 obligatorio y comprueba que mida entre min y max bytes; si no, 400
     protected static byte[] binario(String valor, int min, int max) throws ErrorHttp {
         if (valor == null) {
             throw new ErrorHttp(400, "Petición no válida");
@@ -107,7 +99,7 @@ public abstract class ManejadorBase implements HttpHandler {
         }
     }
 
-    // Parámetro de la URL (?id=...&usuario=...)
+    // Parámetro de la URL, parte la consulta en & y decodifica UTF-8; devuelve null si no está
     protected static String parametro(HttpExchange ex, String nombre) {
         String consulta = ex.getRequestURI().getRawQuery();
         if (consulta == null) {
@@ -121,8 +113,6 @@ public abstract class ManejadorBase implements HttpHandler {
         }
         return null;
     }
-
-    // ------------------------------------------------------------------ respuestas
 
     protected static void responderTexto(HttpExchange ex, int estado, String texto) throws IOException {
         byte[] cuerpo = texto.getBytes(StandardCharsets.UTF_8);
@@ -139,8 +129,7 @@ public abstract class ManejadorBase implements HttpHandler {
         responderTexto(ex, estado, Protocolo.escribir(campos));
     }
 
-    // Si se responde un error sin haber leído el cuerpo, el cliente puede ver un corte de conexión en vez del
-    // error. Se descarta lo que haya llegado, con un tope para no malgastar recursos.
+    // Lee y descarta hasta 1 MB del cuerpo para que el cliente reciba el error en vez de un corte de conexión
     private static void vaciarCuerpo(HttpExchange ex) {
         try (InputStream in = ex.getRequestBody()) {
             byte[] basura = new byte[8192];
@@ -150,7 +139,6 @@ public abstract class ManejadorBase implements HttpHandler {
                 restante -= leidos;
             }
         } catch (IOException e) {
-            // el cliente ya ha cortado
         }
     }
 }
