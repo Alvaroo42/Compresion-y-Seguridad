@@ -53,7 +53,7 @@ exit /b 1
 
 :comprobar_ip
 if not exist "%CERT%" exit /b 0
-keytool -printcert -file "%CERT%" > servidor_secretos\cert.txt 2>nul
+"%KEYTOOL%" -printcert -file "%CERT%" > servidor_secretos\cert.txt 2>nul
 set "FALTAN="
 for %%i in (%IPS%) do (
   findstr /r /c:"IPAddress: %%i$" servidor_secretos\cert.txt >nul || call set "FALTAN=%%FALTAN%% %%i"
@@ -87,19 +87,19 @@ del /q "%ALMACEN%" "%CERT%" cliente_confianza.p12 2>nul
 
 echo.
 echo [1/3] Par de claves RSA-2048 y certificado del servidor (%SAN%)
-keytool -genkeypair -alias servidor -keyalg RSA -keysize 2048 -validity 365 -storetype PKCS12 ^
+"%KEYTOOL%" -genkeypair -alias servidor -keyalg RSA -keysize 2048 -validity 365 -storetype PKCS12 ^
   -keystore "%ALMACEN%" -storepass:env CYS_CLAVE_ALMACEN ^
   -dname "CN=localhost, OU=CyS, O=Universidad de Alicante, C=ES" -ext "SAN=%SAN%" || exit /b 1
 echo [2/3] Exportar el certificado publico
-keytool -exportcert -alias servidor -keystore "%ALMACEN%" -storepass:env CYS_CLAVE_ALMACEN -rfc -file "%CERT%" || exit /b 1
+"%KEYTOOL%" -exportcert -alias servidor -keystore "%ALMACEN%" -storepass:env CYS_CLAVE_ALMACEN -rfc -file "%CERT%" || exit /b 1
 echo [3/3] Almacen de confianza del cliente
-keytool -importcert -alias servidor -file "%CERT%" -noprompt -storetype PKCS12 ^
+"%KEYTOOL%" -importcert -alias servidor -file "%CERT%" -noprompt -storetype PKCS12 ^
   -keystore cliente_confianza.p12 -storepass:env CYS_CLAVE_CONFIANZA || exit /b 1
 
 echo.
 echo Certificado creado para: %SAN%
 echo Huella SHA-256 (comparala con la que veas en cada cliente):
-keytool -printcert -file "%CERT%" | findstr /C:"SHA256:"
+"%KEYTOOL%" -printcert -file "%CERT%" | findstr /C:"SHA256:"
 echo Copia cliente_confianza.p12 a la carpeta del proyecto de cada PC cliente.
 echo.
 exit /b 0
