@@ -9,9 +9,6 @@ import java.nio.charset.StandardCharsets;
  Generador de códigos QR (ISO/IEC 18004) para mostrar en pantalla la dirección otpauth:// de Google
  Authenticator sin usar librerías externas. Solo lo necesario: modo byte, nivel de corrección M (15 %),
  versiones 1 a 10 (hasta 213 bytes) y elección de la máscara con menor penalización.
- Pasos: codificar los datos → añadir corrección Reed-Solomon por bloques → intercalar → colocar los
- patrones fijos (buscadores, temporización, alineación) → colocar los bits en zigzag → aplicar la máscara
- → escribir la información de formato y de versión.
  */
 public final class CodigoQR {
 
@@ -63,7 +60,7 @@ public final class CodigoQR {
         return qr.modulos;
     }
 
-    // Imagen lista para un JLabel: 'escala' píxeles por módulo y el margen blanco de 4 módulos que pide la norma
+    // Imagen lista píxeles por módulo y el margen blanco de 4 módulos que pide la norma
     public static BufferedImage imagen(String texto, int escala) {
         boolean[][] m = generar(texto, -1);
         int lado = (m.length + 8) * escala;
@@ -83,7 +80,7 @@ public final class CodigoQR {
         return img;
     }
 
-    // ------------------------------------------------------------------ tamaños
+    // TAMAÑOS
 
     private static int modulosDeDatos(int ver) {
         int r = (16 * ver + 128) * ver + 64;
@@ -101,7 +98,7 @@ public final class CodigoQR {
         return modulosDeDatos(ver) / 8 - ECC_POR_BLOQUE[ver] * BLOQUES[ver];
     }
 
-    // ------------------------------------------------------------------ datos
+    // DATOS
 
     private byte[] codificar(byte[] datos) {
         int capacidad = capacidadDatos(version);
@@ -187,7 +184,7 @@ public final class CodigoQR {
         return z;
     }
 
-    // ------------------------------------------------------------------ dibujo
+    // DIBUJOS
 
     private void fijo(int x, int y, boolean negro) {
         modulos[y][x] = negro;

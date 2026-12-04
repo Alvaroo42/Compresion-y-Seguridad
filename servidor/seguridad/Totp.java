@@ -10,11 +10,7 @@ import java.security.SecureRandom;
 
 /*
  TOTP (RFC 6238), el algoritmo de Google Authenticator. Servidor y móvil comparten un secreto S de 160 bits.
- Cada 30 segundos los dos calculan el mismo código sin comunicarse:
-   T = floor(segundos desde 1970 / 30)                      (paso de tiempo)
-   H = HMAC-SHA1(S, T en 8 bytes)                          (RFC 4226, HOTP)
-   o = 4 últimos bits de H;  x = H[o..o+3] sin el bit de signo (truncado dinámico)
-   código = x mod 10^6, con ceros a la izquierda           (6 dígitos)
+ Cada 30 segundos los dos calculan el mismo código sin comunicarse.
  Todo viene en Java (HmacSHA1): no hace falta ninguna librería.
  */
 public final class Totp {

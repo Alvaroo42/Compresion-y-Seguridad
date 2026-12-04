@@ -23,9 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /*
  Doble factor con Google Authenticator (TOTP). A diferencia de la clave de login, el servidor necesita el
- secreto S en claro para calcular el código, así que no se puede guardar un hash. Se guarda CIFRADO:
-   k_T = L128(HMAC-SHA256(P, "CyS-2FA|cifrado"))        (P = pimienta, fuera de servidor_datos)
-   S*  = iv ‖ AES-GCM_{k_T}(S), con el usuario como dato asociado (no se puede copiar el S* de otro perfil)
+ secreto S en claro para calcular el código, así que no se puede guardar un hash. Se guarda CIFRADO.
  Quien robe solo servidor_datos no obtiene S.
  Protecciones: un mismo código no vale dos veces (se guarda el último paso usado) y tras 5 códigos
  erróneos seguidos la cuenta queda 5 minutos sin poder entrar (un código de 6 dígitos se adivinaría a ciegas).
@@ -64,7 +62,7 @@ public class GestorDobleFactor {
         return perfil != null && perfil.getProperty(SECRETO) != null;
     }
 
-    // Paso 1 de la activación: secreto nuevo, guardado como "pendiente" hasta que el usuario demuestre que lo tiene
+    // Activación: secreto nuevo, guardado como "pendiente" hasta que el usuario demuestre que lo tiene
     public synchronized byte[] iniciarActivacion(String usuario) throws IOException, ErrorHttp {
         if (activo(almacen.leerPerfil(usuario))) {
             throw new ErrorHttp(409, "La verificación en dos pasos ya está activada");
@@ -74,7 +72,7 @@ public class GestorDobleFactor {
         return secreto;
     }
 
-    // Paso 2: el usuario escribe el primer código que le da la aplicación; si cuadra, el secreto pasa a activo
+    // El usuario escribe el primer código que le da la aplicación; si cuadra, el secreto pasa a activo
     public synchronized void confirmarActivacion(String usuario, String codigo) throws IOException, ErrorHttp {
         Properties perfil = almacen.leerPerfil(usuario);
         String pendiente = perfil.getProperty(PENDIENTE);
@@ -114,7 +112,7 @@ public class GestorDobleFactor {
         almacen.actualizarPerfil(usuario, Map.of(), Set.of(SECRETO, ULTIMO_PASO, PENDIENTE));
     }
 
-    // ------------------------------------------------------------------ auxiliares
+    // AUXILIARES
 
     private void comprobarBloqueo(String usuario) throws ErrorHttp {
         Fallos f = fallos.get(usuario);

@@ -36,13 +36,6 @@ import java.util.function.Consumer;
 import java.security.cert.X509Certificate;
 import java.awt.Font;
 
-/**
- * Interfaz Swing del cliente. Toda la criptografía se hace en este equipo (SesionRemota → ServicioCifrado);
- * al servidor solo le llega lo que ya va cifrado. Lo que usa la red se ejecuta en segundo plano para que la
- * ventana no se congele con archivos grandes.
- *
- * Opciones (java -D...): cys.servidor (localhost:8443 por defecto) y cys.confianza (cliente_confianza.p12).
- */
 public class Interfaz {
 
     private static final String TITULO = "Almacén seguro";

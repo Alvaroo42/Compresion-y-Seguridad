@@ -50,6 +50,7 @@ public final class Protocolo {
     public static final String SUFIJO_CLAVE_AES = ".claveAESCifrada";
     public static final String SUFIJO_EMISOR = ".emisor";
     public static final String SUFIJO_FIRMA = ".firma";
+    
     // Mejora: verificación en dos pasos (TOTP, Google Authenticator)
     public static final String CAMPO_CODIGO_2FA = "codigo2FA";
     public static final String CAMPO_DOBLE_FACTOR = "dobleFactor";
