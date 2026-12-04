@@ -29,6 +29,9 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.concurrent.Executors;
 
+import servidor.manejadores.ManejadorDobleFactor;
+import servidor.seguridad.GestorDobleFactor;
+
 // Servidor HTTPS (solo TLS 1.3, certificado propio); la pimienta y el certificado van en servidor_secretos, aparte de los datos
 public class ServidorHTTPS {
 
@@ -40,6 +43,7 @@ public class ServidorHTTPS {
         AlmacenUsuarios almacen = new AlmacenUsuarios(directorioDatos);
         GestorTokens tokens = new GestorTokens(validezToken);
         HashClaveLogin hash = new HashClaveLogin(pimienta);
+        GestorDobleFactor dobleFactor = new GestorDobleFactor(almacen, pimienta);
 
         servidor = HttpsServer.create(new InetSocketAddress(puerto), 0);
         servidor.setHttpsConfigurator(new HttpsConfigurator(ssl) {
@@ -51,7 +55,8 @@ public class ServidorHTTPS {
             }
         });
         servidor.createContext(Protocolo.REGISTRO, new ManejadorRegistro(almacen, tokens, hash));
-        servidor.createContext(Protocolo.LOGIN, new ManejadorLogin(almacen, tokens, hash));
+        servidor.createContext(Protocolo.LOGIN, new ManejadorLogin(almacen, tokens, hash, dobleFactor));
+        servidor.createContext(Protocolo.DOBLE_FACTOR, new ManejadorDobleFactor(almacen, tokens, dobleFactor));
         servidor.createContext(Protocolo.SUBIR, new ManejadorSubir(almacen, tokens));
         servidor.createContext(Protocolo.BAJAR, new ManejadorBajar(almacen, tokens));
         servidor.createContext(Protocolo.CLAVE_PUBLICA, new ManejadorClavePublica(almacen, tokens));

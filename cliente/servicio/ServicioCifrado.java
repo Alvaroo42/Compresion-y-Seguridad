@@ -48,7 +48,7 @@ public class ServicioCifrado {
     }
 
     // Lo que queda en memoria tras iniciar sesión
-    public record DatosSesion(String token, Instant caducidad, PrivateKey clavePrivada, PublicKey clavePublica, List<DetalleArchivo> archivos) {
+    public record DatosSesion(String token, Instant caducidad, PrivateKey clavePrivada, PublicKey clavePublica, List<DetalleArchivo> archivos, boolean dobleFactor) {
     }
 
     private final ClienteServidor red;
@@ -56,6 +56,15 @@ public class ServicioCifrado {
 
     public ServicioCifrado(ClienteServidor red) {
         this.red = red;
+    }
+
+    // Mejora: verificación en dos pasos. Aquí no hay criptografía: el secreto lo genera y guarda el servidor
+    public ClienteServidor.ActivacionDobleFactor activarDobleFactor(String token) throws IOException {
+        return red.activarDobleFactor(token);
+    }
+
+    public void dobleFactor(String token, String accion, String codigo) throws IOException {
+        red.dobleFactor(token, accion, codigo);
     }
 
     // Registro: validar, derivar las dos claves, generar RSA-2048, cifrar la privada con la clave de datos
@@ -77,15 +86,19 @@ public class ServicioCifrado {
         }
     }
 
+    public DatosSesion iniciarSesion(String usuario, char[] contrasena) throws GeneralSecurityException, IOException {
+        return iniciarSesion(usuario, contrasena, null);
+    }
+
     // Login: derivar de nuevo las dos claves, mandar la de login y, con la respuesta, descifrar la privada
     // con la de datos y preparar la lista de archivos.
-    public DatosSesion iniciarSesion(String usuario, char[] contrasena) throws GeneralSecurityException, IOException {
+    public DatosSesion iniciarSesion(String usuario, char[] contrasena, String codigo2FA) throws GeneralSecurityException, IOException {
         if (!Protocolo.usuarioValido(usuario)) {
             throw new ClienteServidor.ErrorServidor(401, "Usuario o clave incorrectos");
         }
         ClavesDerivadas claves = DerivadorClaveContrasena.derivar(contrasena, DerivadorClaveContrasena.saltDe(usuario));
         try {
-            RespuestaLogin respuesta = red.login(usuario, claves.login());
+            RespuestaLogin respuesta = red.login(usuario, claves.login(), codigo2FA);
             PrivateKey privada = ProtectorClavePrivada.recuperar(respuesta.clavePrivadaCifrada(), claves.datos());
             PublicKey publica = CifradoRSA.cargarClavePublica(respuesta.clavePublica());
             comprobarPareja(privada, publica);
@@ -97,7 +110,7 @@ public class ServicioCifrado {
             // Se da por caducada un poco antes que en el servidor (un 10 %, como mucho 5 s) para no empezar una subida a punto de caducar
             long validez = respuesta.validezSegundos();
             Instant caducidad = Instant.now().plusSeconds(validez - Math.min(5, validez / 10));
-            return new DatosSesion(respuesta.token(), caducidad, privada, publica, archivos);
+            return new DatosSesion(respuesta.token(), caducidad, privada, publica, archivos, respuesta.dobleFactor());
         } finally {
             claves.borrar();
         }

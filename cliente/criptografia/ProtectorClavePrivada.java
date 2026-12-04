@@ -9,7 +9,7 @@ import java.security.PrivateKey;
 import java.security.SecureRandom;
 import java.util.Arrays;
 
-/**
+/*
  Protege la clave privada RSA con la clave de datos (mitad izquierda del SHA3 de la contraseña).
 con AES-128-GCM. Se usa GCM y no CTR porque la privada protegida se guarda en un servidor ajeno: la etiqueta de GCM
 detecta si alguien la ha modificado. Los archivos siguen con CTR (CifradorAES).

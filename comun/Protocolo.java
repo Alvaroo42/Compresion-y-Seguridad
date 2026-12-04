@@ -25,6 +25,7 @@ public final class Protocolo {
     public static final String SUBIR = "/SUBIR";
     public static final String BAJAR = "/BAJAR";
     public static final String CLAVE_PUBLICA = "/CLAVE_PUBLICA";
+    public static final String DOBLE_FACTOR = "/2FA";                      
 
     // CABECERAS
     public static final String CABECERA_AUTORIZACION = "Authorization";
@@ -32,7 +33,8 @@ public final class Protocolo {
     public static final String CABECERA_NOMBRE = "Nombre";
     public static final String CABECERA_CLAVE_AES = "ClaveAESCifrada";
     public static final String CABECERA_DESTINATARIO = "Destinatario";
-    public static final String CABECERA_FIRMA = "Firma";                    // mejora: firma digital del archivo
+    public static final String CABECERA_FIRMA = "Firma";                    
+    public static final String CABECERA_REQUIERE_2FA = "Requiere-2FA";     
 
     // CAMPOS DE LOS MENSAJES
     public static final String CAMPO_USUARIO = "usuario";
@@ -48,6 +50,15 @@ public final class Protocolo {
     public static final String SUFIJO_CLAVE_AES = ".claveAESCifrada";
     public static final String SUFIJO_EMISOR = ".emisor";
     public static final String SUFIJO_FIRMA = ".firma";
+    // Mejora: verificación en dos pasos (TOTP, Google Authenticator)
+    public static final String CAMPO_CODIGO_2FA = "codigo2FA";
+    public static final String CAMPO_DOBLE_FACTOR = "dobleFactor";
+    public static final String CAMPO_ACCION = "accion";
+    public static final String ACCION_ACTIVAR = "activar";
+    public static final String ACCION_CONFIRMAR = "confirmar";
+    public static final String ACCION_DESACTIVAR = "desactivar";
+    public static final String CAMPO_SECRETO_2FA = "secreto2FA";
+    public static final String CAMPO_URI_2FA = "uri2FA";
 
     // Parámetros de las URL (?id=... y ?usuario=...)
     public static final String PARAM_ID = "id";

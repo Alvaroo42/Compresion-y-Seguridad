@@ -26,6 +26,7 @@ public class SesionRemota implements AutoCloseable {
     private Instant caducidad;
     private PrivateKey clavePrivada;
     private PublicKey clavePublica;
+    private boolean dobleFactor;
     private final List<DetalleArchivo> archivos = new ArrayList<>();
 
     public SesionRemota(ServicioCifrado servicio) {
@@ -36,9 +37,14 @@ public class SesionRemota implements AutoCloseable {
         servicio.registrarUsuario(usuario, contrasena);
     }
 
-    // Inicia sesión y devuelve los archivos del usuario (los suyos y los que le han compartido)
     public List<DetalleArchivo> iniciarSesion(String usuario, char[] contrasena) throws GeneralSecurityException, IOException {
-        DatosSesion datos = servicio.iniciarSesion(usuario, contrasena);
+        return iniciarSesion(usuario, contrasena, null);
+    }
+
+    // Con el código de Google Authenticator si la cuenta lo tiene activado (si no, null)
+    public List<DetalleArchivo> iniciarSesion(String usuario, char[] contrasena, String codigo2FA) throws GeneralSecurityException, IOException {
+        DatosSesion datos = servicio.iniciarSesion(usuario, contrasena, codigo2FA);
+        this.dobleFactor = datos.dobleFactor();
         this.usuario = usuario;
         this.token = datos.token();
         this.caducidad = datos.caducidad();
@@ -69,6 +75,28 @@ public class SesionRemota implements AutoCloseable {
     public void compartir(DetalleArchivo archivo, String destinatario) throws GeneralSecurityException, IOException {
         exigirSesion();
         servicio.compartirArchivo(token, usuario, clavePrivada, clavePublica, archivo, destinatario);
+    }
+
+    // Mejora: verificación en dos pasos
+    public boolean tieneDobleFactor() {
+        return dobleFactor;
+    }
+
+    public ClienteServidor.ActivacionDobleFactor activarDobleFactor() throws GeneralSecurityException, IOException {
+        exigirSesion();
+        return servicio.activarDobleFactor(token);
+    }
+
+    public void confirmarDobleFactor(String codigo) throws GeneralSecurityException, IOException {
+        exigirSesion();
+        servicio.dobleFactor(token, comun.Protocolo.ACCION_CONFIRMAR, codigo);
+        dobleFactor = true;
+    }
+
+    public void desactivarDobleFactor(String codigo) throws GeneralSecurityException, IOException {
+        exigirSesion();
+        servicio.dobleFactor(token, comun.Protocolo.ACCION_DESACTIVAR, codigo);
+        dobleFactor = false;
     }
 
     public String getUsuario() {

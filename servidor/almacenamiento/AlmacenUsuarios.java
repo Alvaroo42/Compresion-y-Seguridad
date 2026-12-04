@@ -57,6 +57,21 @@ public class AlmacenUsuarios {
         return Protocolo.leer(Files.readString(carpetaDe(usuario).resolve(PERFIL), StandardCharsets.UTF_8));
     }
 
+    // Cambia campos del perfil (y quita los de 'quitar') reescribiéndolo de golpe; lo usa la verificación en dos pasos
+    public synchronized void actualizarPerfil(String usuario, Map<String, String> cambios, java.util.Set<String> quitar) throws IOException {
+        Properties perfil = leerPerfil(usuario);
+        
+        if (perfil == null) {
+            throw new IOException("El usuario no existe");
+        }
+        
+        java.util.TreeMap<String, String> nuevo = new java.util.TreeMap<>();
+        perfil.stringPropertyNames().forEach(k -> nuevo.put(k, perfil.getProperty(k)));
+        nuevo.putAll(cambios);
+        quitar.forEach(nuevo::remove);
+        escribirAtomico(carpetaDe(usuario).resolve(PERFIL), Protocolo.escribir(nuevo));
+    }
+
     // Borra un usuario a medio crear (solo se usa para deshacer un registro que ha fallado)
     public void borrar(String usuario) throws IOException {
         Path carpeta = carpetaDe(usuario);

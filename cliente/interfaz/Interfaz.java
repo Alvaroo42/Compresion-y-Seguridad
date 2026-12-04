@@ -34,6 +34,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 
 import java.security.cert.X509Certificate;
+import java.awt.Font;
 
 /**
  * Interfaz Swing del cliente. Toda la criptografía se hace en este equipo (SesionRemota → ServicioCifrado);
@@ -185,7 +186,26 @@ public class Interfaz {
                         nueva[0].registrar(usuario, contrasena);
                         cambiarTexto(texto, "Cuenta creada. Entrando...");
                     }
-                    return nueva[0].iniciarSesion(usuario, contrasena);
+                    // Mejora: si la cuenta tiene la verificación en dos pasos, el servidor pide el código del móvil
+                    String codigo = null;
+                    for (int intento = 0; ; intento++) {
+                        try {
+                            return nueva[0].iniciarSesion(usuario, contrasena, codigo);
+                        } catch (ErrorServidor e) {
+                            boolean codigoMalo = codigo != null && e.estado() == 401;
+                            if (!(e.requiereCodigo() || codigoMalo) || intento >= 3) {
+                                throw e;
+                            }
+                            cambiarTexto(texto, "Esperando el código de Google Authenticator...");
+                            codigo = pedirCodigo(espera, codigoMalo
+                                    ? "El código no es correcto o ya se ha usado. Espera al siguiente y escríbelo:"
+                                    : "Escribe el código de 6 dígitos que muestra Google Authenticator:");
+                            if (codigo == null) {
+                                throw new IllegalStateException("Inicio de sesión cancelado.");
+                            }
+                            cambiarTexto(texto, "Comprobando el código...");
+                        }
+                    }
                 } finally {
                     Arrays.fill(contrasena, '\0');
                 }
@@ -226,6 +246,14 @@ public class Interfaz {
             JOptionPane.showMessageDialog(ventanaAcceso, mensajeDe(e.getCause(), true), "No se ha podido entrar", JOptionPane.ERROR_MESSAGE);
             pedirAcceso(usuario);
         }
+    }
+
+    // Pide el código de 6 dígitos desde el hilo de fondo (el diálogo se abre en el hilo de la interfaz)
+    private static String pedirCodigo(java.awt.Component padre, String mensaje) throws Exception {
+        String[] codigo = new String[1];
+        SwingUtilities.invokeAndWait(() -> codigo[0] = JOptionPane.showInputDialog(padre, mensaje,
+                "Verificación en dos pasos", JOptionPane.QUESTION_MESSAGE));
+        return codigo[0] == null ? null : codigo[0].replaceAll("\\s", "");
     }
 
     private static void cambiarTexto(JLabel etiqueta, String texto) {
@@ -288,9 +316,10 @@ public class Interfaz {
         anadirBoton(barra, "Cifrar archivo...", this::cifrar);
         anadirBoton(barra, "Descifrar...", this::descifrar);
         anadirBoton(barra, "Compartir...", this::compartir);
+        anadirBoton(barra, "Verificación en dos pasos...", this::dobleFactor);
         anadirBoton(barra, "Cerrar sesión", this::cerrarSesion);
 
-        ventana = new JFrame(TITULO + " - " + sesion.getUsuario());
+        ventana = new JFrame(titulo());
         ventana.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         ventana.addWindowListener(new WindowAdapter() {
             @Override
@@ -307,6 +336,90 @@ public class Interfaz {
         ventana.setLocationRelativeTo(null);
         ventana.setVisible(true);
         mostrarLista(archivos);
+    }
+
+    private String titulo() {
+        return TITULO + " - " + sesion.getUsuario() + (sesion.tieneDobleFactor() ? "   (verificación en dos pasos activada)" : "");
+    }
+
+    // MEJORA: VERIFICACIÓN EN DOS PASOS CON GOOGLE AUTHENTICATOR
+
+    private void dobleFactor() {
+        if (sesion.tieneDobleFactor()) {
+            String codigo = JOptionPane.showInputDialog(ventana, "<html>La verificación en dos pasos está <b>activada</b>.<br>"
+                    + "Para desactivarla, escribe el código actual de Google Authenticator:</html>", "Desactivar verificación en dos pasos",
+                    JOptionPane.WARNING_MESSAGE);
+            if (codigo == null || codigo.isBlank()) {
+                return;
+            }
+            enSegundoPlano("Desactivando la verificación en dos pasos...", () -> {
+                sesion.desactivarDobleFactor(codigo.replaceAll("\\s", ""));
+                return null;
+            }, nada -> {
+                ventana.setTitle(titulo());
+                JOptionPane.showMessageDialog(ventana, "Verificación en dos pasos desactivada. Ya puedes borrar la cuenta de Google Authenticator.");
+            });
+            return;
+        }
+        enSegundoPlano("Preparando la verificación en dos pasos...", sesion::activarDobleFactor, this::confirmarActivacion);
+    }
+
+    // Muestra el QR y el secreto; el usuario lo añade a Google Authenticator y escribe el primer código
+    private void confirmarActivacion(ClienteServidor.ActivacionDobleFactor activacion) {
+        mostrarLista(sesion.listar());   // devuelve la barra de estado a su texto normal
+        JLabel qr = new JLabel(new ImageIcon(CodigoQR.imagen(activacion.uri(), 5)));
+        JLabel secreto = new JLabel(activacion.secreto().replaceAll("(.{4})(?!$)", "$1 "));
+        secreto.setFont(new Font(Font.MONOSPACED, Font.BOLD, 15));
+        JTextField campo = new JTextField(8);
+        campo.setFont(new Font(Font.MONOSPACED, Font.BOLD, 18));
+
+        JPanel texto = new JPanel(new GridLayout(0, 1, 0, 4));
+        texto.add(new JLabel("<html><b>1.</b> Abre Google Authenticator en el móvil y pulsa <b>+</b> → <b>Escanear un código QR</b>.</html>"));
+        texto.add(new JLabel("<html>&nbsp;&nbsp;&nbsp;&nbsp;Si no puedes escanearlo: <b>Introducir una clave de configuración</b> y escribe:</html>"));
+        texto.add(secreto);
+        texto.add(new JLabel("<html><b>2.</b> Escribe el código de 6 dígitos que aparece en el móvil:</html>"));
+        JPanel fila = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        fila.add(campo);
+        texto.add(fila);
+        JPanel panel = new JPanel(new BorderLayout(12, 0));
+        panel.add(qr, BorderLayout.WEST);
+        panel.add(texto, BorderLayout.CENTER);
+
+        int opcion = JOptionPane.showConfirmDialog(ventana, panel, "Activar verificación en dos pasos", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (opcion != JOptionPane.OK_OPTION) {
+            return;   // el secreto se queda pendiente en el servidor y no se usa
+        }
+        String codigo = campo.getText().replaceAll("\\s", "");
+        ocupado(true, "Comprobando el código...");
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                sesion.confirmarDobleFactor(codigo);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                ocupado(false, null);
+                try {
+                    get();
+                    ventana.setTitle(titulo());
+                    mostrarLista(sesion.listar());
+                    JOptionPane.showMessageDialog(ventana, "Verificación en dos pasos activada. A partir de ahora, al entrar se pedirá\n"
+                            + "la contraseña y el código de Google Authenticator.", TITULO, JOptionPane.INFORMATION_MESSAGE);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
+                    if (e.getCause() instanceof ErrorServidor error && error.estado() == 400) {
+                        JOptionPane.showMessageDialog(ventana, "El código no es correcto. Comprueba que la hora del móvil es automática\n"
+                                + "y escribe el código que aparece ahora.", TITULO, JOptionPane.WARNING_MESSAGE);
+                        confirmarActivacion(activacion);   // mismo QR: no hace falta volver a escanear
+                    } else {
+                        tratarError(e.getCause());
+                    }
+                }
+            }
+        }.execute();
     }
 
     private void anadirBoton(JPanel barra, String texto, Runnable accion) {
@@ -453,10 +566,11 @@ public class Interfaz {
         if (e instanceof ErrorServidor error) {
             String m = error.getMessage();
             return switch (error.estado()) {
-                case 401 -> enAcceso ? "Usuario o contraseña incorrectos." : "La sesión ha caducado. Vuelve a entrar.";
+                case 401 -> m.contains("verificación") ? "El código de verificación no es correcto o ya se ha usado." : enAcceso ? "Usuario o contraseña incorrectos." : "La sesión ha caducado. Vuelve a entrar.";
                 case 404 -> m.contains("usuario") ? "El usuario destinatario no existe." : "El archivo ya no está en el servidor.";
                 case 409 -> "Ese nombre de usuario ya existe. Elige otro.";
                 case 413 -> "El archivo es demasiado grande para el servidor.";
+                case 429 -> "Demasiados códigos incorrectos seguidos. Espera 5 minutos y vuelve a intentarlo.";
                 default -> m.isBlank() ? "El servidor ha respondido con un error (" + error.estado() + ")." : m + ".";
             };
         }

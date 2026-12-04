@@ -13,16 +13,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
+import servidor.seguridad.GestorDobleFactor;
+
 // POST /LOGIN (sin token): si el hash coincide devuelve token, claves y lista de archivos; si no, 401 genérico
 public class ManejadorLogin extends ManejadorBase {
 
     public static final String MENSAJE_INCORRECTO = "Usuario o clave incorrectos";
 
     private final HashClaveLogin hash;
+    private final GestorDobleFactor dobleFactor;
 
-    public ManejadorLogin(AlmacenUsuarios almacen, GestorTokens tokens, HashClaveLogin hash) {
+    public ManejadorLogin(AlmacenUsuarios almacen, GestorTokens tokens, HashClaveLogin hash, GestorDobleFactor dobleFactor) {
         super("POST", almacen, tokens);
         this.hash = hash;
+        this.dobleFactor = dobleFactor;
     }
 
     @Override
@@ -44,12 +48,23 @@ public class ManejadorLogin extends ManejadorBase {
             throw new ErrorHttp(401, MENSAJE_INCORRECTO);
         }
 
+        // Mejora: segundo factor. Solo se llega aquí con la contraseña correcta, así que pedir el código
+        // no revela nada a quien no la sepa.
+        boolean conDobleFactor = GestorDobleFactor.activo(perfil);
+        if (conDobleFactor) {
+            String codigo = campos.getProperty(Protocolo.CAMPO_CODIGO_2FA);
+            if (codigo == null || codigo.isBlank()) {
+                throw new ErrorHttp(403, "Falta el código de verificación", Protocolo.CABECERA_REQUIERE_2FA + ": si");
+            }
+            dobleFactor.comprobar(usuario, perfil, codigo.trim());
+        }
 
         Map<String, String> respuesta = new LinkedHashMap<>();
         respuesta.put(Protocolo.CAMPO_TOKEN, tokens.crear(usuario));
         respuesta.put(Protocolo.CAMPO_VALIDEZ_TOKEN, String.valueOf(tokens.validez().toSeconds()));
         respuesta.put(Protocolo.CAMPO_CLAVE_PUBLICA, perfil.getProperty("clavePublica"));
         respuesta.put(Protocolo.CAMPO_CLAVE_PRIVADA_CIFRADA, perfil.getProperty("clavePrivadaCifrada"));
+        respuesta.put(Protocolo.CAMPO_DOBLE_FACTOR, conDobleFactor ? "si" : "no");
         anadirLista(respuesta, almacen.listar(usuario));
         responderCampos(ex, 200, respuesta);
     }

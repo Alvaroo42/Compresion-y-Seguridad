@@ -40,6 +40,10 @@ public abstract class ManejadorBase implements HttpHandler {
             procesar(ex);
         } catch (ErrorHttp e) {
             vaciarCuerpo(ex);
+            if (e.cabecera() != null) {
+                int dosPuntos = e.cabecera().indexOf(':');
+                ex.getResponseHeaders().set(e.cabecera().substring(0, dosPuntos).trim(), e.cabecera().substring(dosPuntos + 1).trim());
+            }
             responderTexto(ex, e.estado(), e.getMessage());
         } catch (Exception e) {
             System.err.println("Error interno en " + ex.getRequestURI().getPath() + ": " + e);

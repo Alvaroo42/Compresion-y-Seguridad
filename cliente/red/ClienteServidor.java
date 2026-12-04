@@ -47,14 +47,25 @@ public class ClienteServidor {
     public static class ErrorServidor extends IOException {
         private static final long serialVersionUID = 1L;
         private final int estado;
-
+        private final boolean requiereCodigo;
+        
         public ErrorServidor(int estado, String mensaje) {
+            this(estado, mensaje, false);
+        }
+
+        public ErrorServidor(int estado, String mensaje, boolean requiereCodigo) {
             super(mensaje);
             this.estado = estado;
+            this.requiereCodigo = requiereCodigo;
         }
 
         public int estado() {
             return estado;
+        }
+
+        // Mejora: la contraseña es correcta pero la cuenta pide el código de Google Authenticator
+        public boolean requiereCodigo() {
+            return requiereCodigo;
         }
     }
 
@@ -62,7 +73,11 @@ public class ClienteServidor {
     public record ArchivoRemoto(String id, String nombreCifrado, byte[] claveAESCifrada, String emisor, byte[] firma) {
     }
 
-    public record RespuestaLogin(String token, long validezSegundos, byte[] clavePublica, byte[] clavePrivadaCifrada, List<ArchivoRemoto> archivos) {
+    public record RespuestaLogin(String token, long validezSegundos, byte[] clavePublica, byte[] clavePrivadaCifrada, List<ArchivoRemoto> archivos, boolean dobleFactor) {
+    }
+
+    // Mejora: lo que devuelve /2FA al activar: el secreto (para escribirlo a mano) y la dirección otpauth:// del QR
+    public record ActivacionDobleFactor(String secreto, String uri) {
     }
 
     private final HttpClient http;
@@ -101,11 +116,20 @@ public class ClienteServidor {
         exigir(enviar(peticion(Protocolo.REGISTRO, null).POST(cuerpo(campos)).build()), 201);
     }
 
+
     // POST /LOGIN: usuario y claveLogin. Devuelve token, pública, privada cifrada y la lista de archivos
     public RespuestaLogin login(String usuario, byte[] claveLogin) throws IOException {
+        return login(usuario, claveLogin, null);
+    }
+
+    // con el código de 6 dígitos de Google Authenticator si la cuenta lo tiene activado
+    public RespuestaLogin login(String usuario, byte[] claveLogin, String codigo2FA) throws IOException {
         Map<String, String> campos = new LinkedHashMap<>();
         campos.put(Protocolo.CAMPO_USUARIO, usuario);
         campos.put(Protocolo.CAMPO_CLAVE_LOGIN, B64.encodeToString(claveLogin));
+        if (codigo2FA != null) {
+            campos.put(Protocolo.CAMPO_CODIGO_2FA, codigo2FA);
+        }
         HttpResponse<byte[]> respuesta = exigir(enviar(peticion(Protocolo.LOGIN, null).POST(cuerpo(campos)).build()), 200);
 
         Properties datos = Protocolo.leer(new String(respuesta.body(), StandardCharsets.UTF_8));
@@ -124,7 +148,7 @@ public class ClienteServidor {
                 Long.parseLong(datos.getProperty(Protocolo.CAMPO_VALIDEZ_TOKEN, "1800")),
                 DE_B64.decode(datos.getProperty(Protocolo.CAMPO_CLAVE_PUBLICA)),
                 DE_B64.decode(datos.getProperty(Protocolo.CAMPO_CLAVE_PRIVADA_CIFRADA)),
-                archivos);
+                archivos, "si".equals(datos.getProperty(Protocolo.CAMPO_DOBLE_FACTOR)));
     }
 
     // POST /SUBIR: cuerpo = bytes del .cif; cabeceras Nombre, ClaveAESCifrada, Firma y Destinatario (opcional)
@@ -168,6 +192,21 @@ public class ClienteServidor {
         return DE_B64.decode(new String(exigir(enviar(peticion), 200).body(), StandardCharsets.UTF_8).trim());
     }
 
+    // POST /2FA accion=activar: el servidor crea el secreto (queda pendiente hasta confirmarlo)
+    public ActivacionDobleFactor activarDobleFactor(String token) throws IOException {
+        Properties datos = Protocolo.leer(new String(exigir(enviar(peticion(Protocolo.DOBLE_FACTOR, token)
+                .POST(cuerpo(Map.of(Protocolo.CAMPO_ACCION, Protocolo.ACCION_ACTIVAR))).build()), 200).body(), StandardCharsets.UTF_8));
+        return new ActivacionDobleFactor(datos.getProperty(Protocolo.CAMPO_SECRETO_2FA), datos.getProperty(Protocolo.CAMPO_URI_2FA));
+    }
+
+    // POST /2FA accion=confirmar|desactivar con el código que muestra la aplicación del móvil
+    public void dobleFactor(String token, String accion, String codigo) throws IOException {
+        Map<String, String> campos = new LinkedHashMap<>();
+        campos.put(Protocolo.CAMPO_ACCION, accion);
+        campos.put(Protocolo.CAMPO_CODIGO_2FA, codigo);
+        exigir(enviar(peticion(Protocolo.DOBLE_FACTOR, token).POST(cuerpo(campos)).build()), 200);
+    }
+
     // UTILIDADES
 
     private HttpRequest.Builder peticion(String ruta, String token) {
@@ -193,7 +232,8 @@ public class ClienteServidor {
 
     private static HttpResponse<byte[]> exigir(HttpResponse<byte[]> respuesta, int esperado) throws ErrorServidor {
         if (respuesta.statusCode() != esperado) {
-            throw new ErrorServidor(respuesta.statusCode(), new String(respuesta.body(), StandardCharsets.UTF_8).trim());
+            boolean pideCodigo = respuesta.headers().firstValue(Protocolo.CABECERA_REQUIERE_2FA).isPresent();
+            throw new ErrorServidor(respuesta.statusCode(), new String(respuesta.body(), StandardCharsets.UTF_8).trim(), pideCodigo);
         }
         return respuesta;
     }
