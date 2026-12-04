@@ -303,6 +303,7 @@ public class Interfaz {
 
     // VENTANA PRINCIPAL
 
+    // Abre la ventana principal con la lista de archivos y los botones de acción
     private void abrirVentanaPrincipal(List<DetalleArchivo> archivos) {
         JPanel barra = new JPanel(new FlowLayout(FlowLayout.LEFT));
         botones.clear();
@@ -335,8 +336,7 @@ public class Interfaz {
         return TITULO + " - " + sesion.getUsuario() + (sesion.tieneDobleFactor() ? "   (verificación en dos pasos activada)" : "");
     }
 
-    // MEJORA: VERIFICACIÓN EN DOS PASOS CON GOOGLE AUTHENTICATOR
-
+    // Botón Verificación en dos pasos: activa o desactiva la verificación en dos pasos (TOTP, Google Authenticator)
     private void dobleFactor() {
         if (sesion.tieneDobleFactor()) {
             String codigo = JOptionPane.showInputDialog(ventana, "<html>La verificación en dos pasos está <b>activada</b>.<br>"
@@ -511,8 +511,7 @@ public class Interfaz {
         pedirAcceso(usuario);
     }
 
-    // SEGUNDO PLANO Y ERRORES
-
+    // Ejecuta una tarea de fondo y llama a un consumidor al terminar, con ventana de espera y cursor de espera
     private <T> void enSegundoPlano(String texto, Tarea<T> tarea, Consumer<T> alTerminar) {
         ocupado(true, texto);
         new SwingWorker<T, Void>() {
@@ -535,6 +534,7 @@ public class Interfaz {
         }.execute();
     }
 
+    // Desactiva los botones y la lista y pone el cursor de espera
     private void ocupado(boolean si, String texto) {
         botones.forEach(b -> b.setEnabled(!si));
         lista.setEnabled(!si);

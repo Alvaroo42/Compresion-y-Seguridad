@@ -39,6 +39,7 @@ public class ServidorHTTPS {
 
     private final HttpsServer servidor;
 
+    // Constructor: crea el servidor HTTPS con los manejadores de cada contexto
     public ServidorHTTPS(int puerto, Path directorioDatos, SSLContext ssl, byte[] pimienta, Duration validezToken) throws IOException {
         AlmacenUsuarios almacen = new AlmacenUsuarios(directorioDatos);
         GestorTokens tokens = new GestorTokens(validezToken);
@@ -115,6 +116,7 @@ public class ServidorHTTPS {
         return nueva;
     }
 
+    // Arranca el servidor HTTPS con certificado propio y TLS 1.3, con los datos en servidor_datos y la pimienta en servidor_secretos
     public static void main(String[] args) throws Exception {
         int puerto = args.length > 0 ? Integer.parseInt(args[0]) : PUERTO_POR_DEFECTO;
         Path datos = Path.of("servidor_datos");

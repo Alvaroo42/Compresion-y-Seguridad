@@ -11,16 +11,12 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Signature;
 
-/*
- Quien sube un archivo lo firma con su clave privada, y quien lo descarga lo comprueba con la clave pública del emisor antes de descifrar. 
- Si el servidor (o alguien que haya entrado en él) cambia un solo byte del archivo, de su nombre o de su clave cifrada, la
- firma ya no coincide. AES-CTR por sí solo no detecta cambios; la firma sí, y además demuestra quién lo envió.
- */
 public class FirmaDigital {
 
     public static final String ALGORITMO = "SHA3-256withRSA";
     private static final byte[] ETIQUETA = "CyS-v2|firma|".getBytes(StandardCharsets.UTF_8);
 
+    // Firma con la clave privada la clave AES cifrada, el nombre cifrado y el contenido del .cif
     public static byte[] firmar(PrivateKey clavePrivada, byte[] claveAESCifrada, String nombreCifrado, Path cif)
             throws GeneralSecurityException, IOException {
         Signature firma = Signature.getInstance(ALGORITMO);
@@ -29,6 +25,7 @@ public class FirmaDigital {
         return firma.sign();
     }
 
+    // Comprueba la firma con la clave pública del emisor
     public static boolean verificar(PublicKey clavePublica, byte[] valorFirma, byte[] claveAESCifrada, String nombreCifrado, Path cif)
             throws GeneralSecurityException, IOException {
         if (valorFirma == null) {

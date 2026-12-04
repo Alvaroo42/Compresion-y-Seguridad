@@ -9,11 +9,6 @@ import java.security.PrivateKey;
 import java.security.SecureRandom;
 import java.util.Arrays;
 
-/*
- Protege la clave privada RSA con la clave de datos (mitad izquierda del SHA3 de la contraseña).
-con AES-128-GCM. Se usa GCM y no CTR porque la privada protegida se guarda en un servidor ajeno: la etiqueta de GCM
-detecta si alguien la ha modificado. Los archivos siguen con CTR (CifradorAES).
- */
 public class ProtectorClavePrivada {
 
     private static final String METODO = "AES/GCM/NoPadding";
@@ -35,8 +30,7 @@ public class ProtectorClavePrivada {
         return ByteBuffer.allocate(TAM_IV + cifrado.length).put(iv).put(cifrado).array();
     }
 
-    // Recupera la clave privada con la clave de datos. Si la clave no es la correcta o los datos se han
-    // modificado, GCM no valida la etiqueta y se lanza ContrasenaIncorrectaException.
+    // Recupera la clave privada con la clave de datos
     public static PrivateKey recuperar(byte[] datosProtegidos, byte[] claveDatos) throws GeneralSecurityException {
         if (datosProtegidos == null || datosProtegidos.length <= TAM_IV + TAM_ETIQUETA_BITS / 8) {
             throw new ContrasenaIncorrectaException();

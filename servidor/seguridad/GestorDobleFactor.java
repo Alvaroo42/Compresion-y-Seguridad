@@ -21,13 +21,6 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/*
- Doble factor con Google Authenticator (TOTP). A diferencia de la clave de login, el servidor necesita el
- secreto S en claro para calcular el código, así que no se puede guardar un hash. Se guarda CIFRADO.
- Quien robe solo servidor_datos no obtiene S.
- Protecciones: un mismo código no vale dos veces (se guarda el último paso usado) y tras 5 códigos
- erróneos seguidos la cuenta queda 5 minutos sin poder entrar (un código de 6 dígitos se adivinaría a ciegas).
- */
 public class GestorDobleFactor {
 
     public static final String EMISOR = "Almacen seguro CyS";
@@ -47,6 +40,7 @@ public class GestorDobleFactor {
     private final byte[] claveCifrado;
     private final Map<String, Fallos> fallos = new ConcurrentHashMap<>();
 
+    // Constructor: la "pimienta" es un secreto del servidor que no se guarda en el disco y que se usa para cifrar los secretos TOTP
     public GestorDobleFactor(AlmacenUsuarios almacen, byte[] pimienta) {
         this.almacen = almacen;
         try {
@@ -131,6 +125,7 @@ public class GestorDobleFactor {
         });
     }
 
+    // Cifra el secreto TOTP con la "pimienta" del servidor y el nombre de usuario como AAD, para que no se pueda usar en otro usuario
     private String cifrar(String usuario, byte[] secreto) {
         try {
             byte[] iv = new byte[12];
@@ -144,7 +139,8 @@ public class GestorDobleFactor {
             throw new IllegalStateException(e);
         }
     }
-
+    
+    // Descifra el secreto TOTP con la "pimienta" del servidor y el nombre de usuario como AAD, para que no se pueda usar en otro usuario
     private byte[] descifrar(String usuario, String guardado) throws ErrorHttp {
         try {
             byte[] datos = Base64.getDecoder().decode(guardado);

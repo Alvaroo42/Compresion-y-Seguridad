@@ -107,6 +107,7 @@ public final class Protocolo {
         return texto.toString();
     }
 
+    // Convierte un texto en formato clave=valor en un Properties
     public static Properties leer(String texto) {
         Properties propiedades = new Properties();
         try {

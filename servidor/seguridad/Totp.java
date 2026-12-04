@@ -8,11 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 
-/*
- TOTP (RFC 6238), el algoritmo de Google Authenticator. Servidor y móvil comparten un secreto S de 160 bits.
- Cada 30 segundos los dos calculan el mismo código sin comunicarse.
- Todo viene en Java (HmacSHA1): no hace falta ninguna librería.
- */
 public final class Totp {
 
     public static final int DIGITOS = 6;
@@ -25,12 +20,14 @@ public final class Totp {
     private Totp() {
     }
 
+    // Genera un secreto aleatorio de 20 bytes (160 bits) para TOTP
     public static byte[] nuevoSecreto() {
         byte[] secreto = new byte[TAM_SECRETO];
         RANDOM.nextBytes(secreto);
         return secreto;
     }
 
+    // Devuelve el paso de tiempo actual (segundos desde 1970 / PERIODO)
     public static long pasoActual() {
         return Math.floorDiv(System.currentTimeMillis() / 1000, PERIODO);
     }
