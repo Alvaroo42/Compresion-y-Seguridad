@@ -2,12 +2,10 @@
 chcp 65001 >nul
 setlocal
 
-:: Ir a la carpeta del proyecto (la carpeta padre de "ejecutar"), da igual desde donde se lance
-=======
+:: Ir a la carpeta del proyecto
 :: Compila y abre el cliente. Necesita cliente_confianza.p12 en la carpeta del proyecto.
 ::   EjecutarCliente.bat                      servidor: la IP que figura en cliente_confianza.p12 (puerto 8443)
 ::   EjecutarCliente.bat 192.168.1.20:8443    otro servidor
-:: No necesita librerias externas: SHA3, AES, RSA y TLS vienen en Java.
 cd /d "%~dp0.."
 
 :: Compilar el cliente en la carpeta "out"; si falla, avisar y salir
